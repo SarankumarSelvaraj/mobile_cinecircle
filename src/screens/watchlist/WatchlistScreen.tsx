@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,57 +13,110 @@ import {
   FlatList,
   TouchableOpacity,
   ListRenderItem,
+  ActivityIndicator,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {useNavigation} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {IMovie} from '../../entities';
-import {MovieCard} from '../../components/movie/MovieCard';
-import {EmptyState} from '../../components/common/EmptyState';
-import {useAppSelector, useAppDispatch, useToast} from '../../hooks';
-import {setWatchlistItem, removeWatchlistItem} from '../../redux/slices/appSlice';
-import {movies as seedMovies} from '../../utils/storeData';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
+import { scale } from 'react-native-size-matters';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { IMovie, IWatchlistItem } from '../../entities';
+import { MovieCard } from '../../components/movie/MovieCard';
+import { EmptyState } from '../../components/common/EmptyState';
+import { useAppSelector, useAppDispatch, useToast } from '../../hooks';
+import { setWatchlistItem, removeWatchlistItem, setWatchlist, setWatchlistIds } from '../../redux/slices/appSlice';
+import {
+  useGetWatchlistQuery,
+  useAddToWatchlistMutation,
+  useUpdateWatchlistItemMutation,
+  useRemoveFromWatchlistMutation,
+} from '../../redux/services/socialService';
+import { transformApiMovie } from '../../utils/helpers';
 
 type TabType = 'want' | 'watched';
 
 export function WatchlistScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const dispatch = useAppDispatch();
-  const {showSuccess} = useToast();
+  const { showSuccess, showError } = useToast();
 
-  const watchlist = useAppSelector(state => state.app.watchlist);
-  const catalogMovies = useAppSelector(state => state.app.catalogMovies);
+  const isAuthenticated = useAppSelector(state => state.auth.isAuthenticated);
+  const watchlistIds = useAppSelector(state => state.app.watchlistIds);
 
   const [tab, setTab] = useState<TabType>('want');
 
-  const allMovies = [
-    ...seedMovies,
-    ...catalogMovies.filter(cm => !seedMovies.some(sm => sm.id === cm.id)),
-  ];
+  const {
+    data: watchlistData,
+    isLoading,
+    refetch,
+  } = useGetWatchlistQuery(undefined, { skip: !isAuthenticated });
 
-  const wantMovies = allMovies.filter(m => watchlist[m.id] === 'want');
-  const watchedMovies = allMovies.filter(m => watchlist[m.id] === 'watched');
-  const displayMovies = tab === 'want' ? wantMovies : watchedMovies;
+  // Sync backend watchlist into local Redux on load
+  useEffect(() => {
+    if (!watchlistData?.data) return;
+    const statusMap: Record<string, 'want' | 'watched'> = {};
+    const idMap: Record<string, string> = {};
+    watchlistData.data.forEach((item: IWatchlistItem) => {
+      const movieId = String(item.providerMovieId);
+      statusMap[movieId] = item.status === 'WATCHED' ? 'watched' : 'want';
+      idMap[movieId] = item._id;
+    });
+    dispatch(setWatchlist(statusMap));
+    dispatch(setWatchlistIds(idMap));
+  }, [watchlistData]);
 
-  const wantCount = Object.values(watchlist).filter(s => s === 'want').length;
-  const watchedCount = Object.values(watchlist).filter(s => s === 'watched').length;
+  const [addToWatchlist] = useAddToWatchlistMutation();
+  const [updateWatchlistItem] = useUpdateWatchlistItemMutation();
+  const [removeFromWatchlist] = useRemoveFromWatchlistMutation();
 
-  const handleMarkWatched = (movie: IMovie) => {
-    dispatch(setWatchlistItem({id: movie.id, status: 'watched'}));
-    showSuccess('Marked as watched');
+  // Build movie list from API watchlist data
+  const allItems: IWatchlistItem[] = watchlistData?.data ?? [];
+  const wantItems = allItems.filter(i => i.status === 'WANT_TO_WATCH');
+  const watchedItems = allItems.filter(i => i.status === 'WATCHED');
+  const displayItems = tab === 'want' ? wantItems : watchedItems;
+
+  const wantCount = wantItems.length;
+  const watchedCount = watchedItems.length;
+
+  const getMovie = (item: IWatchlistItem): IMovie | null => {
+    if (item.movie) return transformApiMovie(item.movie);
+    return null;
   };
 
-  const handleMoveToWant = (movie: IMovie) => {
-    dispatch(setWatchlistItem({id: movie.id, status: 'want'}));
-    showSuccess('Moved to watch next');
+  const handleMarkWatched = async (item: IWatchlistItem) => {
+    const itemId = watchlistIds[String(item.providerMovieId)];
+    if (!itemId) return;
+    try {
+      await updateWatchlistItem({ itemId, status: 'WATCHED' }).unwrap();
+      dispatch(setWatchlistItem({ id: String(item.providerMovieId), status: 'watched' }));
+      showSuccess('Marked as watched');
+      refetch();
+    } catch (err: any) {
+      showError(err?.data?.error?.message ?? 'Failed to update.');
+    }
   };
 
-  const handleRemove = (movie: IMovie) => {
-    dispatch(removeWatchlistItem(movie.id));
-    showSuccess('Removed from watchlist');
+  const handleMoveToWant = async (item: IWatchlistItem) => {
+    const itemId = watchlistIds[String(item.providerMovieId)];
+    if (!itemId) return;
+    try {
+      await updateWatchlistItem({ itemId, status: 'WANT_TO_WATCH' }).unwrap();
+      dispatch(setWatchlistItem({ id: String(item.providerMovieId), status: 'want' }));
+      showSuccess('Moved to watch next');
+      refetch();
+    } catch (err: any) {
+      showError(err?.data?.error?.message ?? 'Failed to update.');
+    }
+  };
+
+  const handleRemove = async (item: IWatchlistItem) => {
+    const itemId = watchlistIds[String(item.providerMovieId)];
+    if (!itemId) return;
+    try {
+      await removeFromWatchlist(itemId).unwrap();
+      dispatch(removeWatchlistItem(String(item.providerMovieId)));
+      showSuccess('Removed from watchlist');
+      refetch();
+    } catch (err: any) {
+      showError(err?.data?.error?.message ?? 'Failed to remove.');
+    }
   };
 
   const render_header = () => (
@@ -109,57 +162,59 @@ export function WatchlistScreen() {
     </View>
   );
 
-  const render_item: ListRenderItem<IMovie> = ({item}) => (
-    <View style={styles.movieItem}>
-      <MovieCard
-        movie={item}
-        watchlistStatus={watchlist[item.id] as 'want' | 'watched'}
-      />
-      <View style={styles.movieActions}>
-        {tab === 'want' ? (
+  const render_item: ListRenderItem<IWatchlistItem> = ({ item }) => {
+    const movie = getMovie(item);
+    if (!movie) return null;
+    return (
+      <View style={styles.movieItem}>
+        <MovieCard
+          movie={movie}
+          watchlistStatus={
+            item.status === 'WATCHED' ? 'watched' : 'want'
+          }
+        />
+        <View style={styles.movieActions}>
+          {tab === 'want' ? (
+            <TouchableOpacity
+              onPress={() => handleMarkWatched(item)}
+              style={styles.movieAction}>
+              <Text style={styles.movieActionText}>✓ Mark watched</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={() => handleMoveToWant(item)}
+              style={styles.movieAction}>
+              <Text style={styles.movieActionText}>+ Watch again</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
-            onPress={() => handleMarkWatched(item)}
-            style={styles.movieAction}>
-            <Text style={styles.movieActionText}>✓ Mark watched</Text>
+            onPress={() => handleRemove(item)}
+            style={styles.removeButton}
+            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+            <Text style={styles.removeIcon}>✕</Text>
           </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            onPress={() => handleMoveToWant(item)}
-            style={styles.movieAction}>
-            <Text style={styles.movieActionText}>+ Watch again</Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity
-          onPress={() => handleRemove(item)}
-          style={styles.removeButton}
-          hitSlop={{top: 8, right: 8, bottom: 8, left: 8}}>
-          <Text style={styles.removeIcon}>✕</Text>
-        </TouchableOpacity>
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
-  const render_empty = () => (
-    <EmptyState
-      icon={tab === 'want' ? '🔖' : '✓'}
-      title={
-        tab === 'want'
-          ? 'Your watch-next list is open'
-          : 'Your watched shelf is waiting'
-      }
-      text={
-        tab === 'want'
-          ? 'Save a film that catches your eye. Future-you will be grateful.'
-          : 'Mark a film as watched and it will find a home here.'
-      }
-    />
-  );
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <ActivityIndicator
+          color={COLOR.primary1}
+          size="large"
+          style={styles.loader}
+        />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <FlatList
-        data={displayMovies}
-        keyExtractor={item => item.id}
+        data={displayItems}
+        keyExtractor={item => item._id}
         renderItem={render_item}
         numColumns={2}
         columnWrapperStyle={styles.row}
@@ -169,7 +224,21 @@ export function WatchlistScreen() {
             {render_tabs()}
           </View>
         }
-        ListEmptyComponent={render_empty}
+        ListEmptyComponent={
+          <EmptyState
+            icon={tab === 'want' ? '🔖' : '✓'}
+            title={
+              tab === 'want'
+                ? 'Your watch-next list is open'
+                : 'Your watched shelf is waiting'
+            }
+            text={
+              tab === 'want'
+                ? 'Save a film that catches your eye. Future-you will be grateful.'
+                : 'Mark a film as watched and it will find a home here.'
+            }
+          />
+        }
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
       />
@@ -181,6 +250,9 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: COLOR.bg,
+  },
+  loader: {
+    flex: 1,
   },
   list: {
     paddingHorizontal: scale(16),

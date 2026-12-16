@@ -5,79 +5,136 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  FlatList,
   RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {useNavigation} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {Avatar} from '../../components/common/Avatar';
-import {PostCard} from '../../components/post/PostCard';
-import {MovieCard} from '../../components/movie/MovieCard';
-import {EmptyState} from '../../components/common/EmptyState';
-import {useAppSelector, useAppDispatch, useToast} from '../../hooks';
-import {removeWatchlistItem, updatePost} from '../../redux/slices/appSlice';
-import {clearAuth} from '../../redux/slices/authSlice';
-import {movies as seedMovies} from '../../utils/storeData';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
-import {IPost} from '../../entities';
+import { scale } from 'react-native-size-matters';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { Avatar } from '../../components/common/Avatar';
+import { PostCard } from '../../components/post/PostCard';
+import { MovieCard } from '../../components/movie/MovieCard';
+import { EmptyState } from '../../components/common/EmptyState';
+import { useAppSelector, useAppDispatch, useToast } from '../../hooks';
+import { clearAuth, updateUser } from '../../redux/slices/authSlice';
+import { setProfile, setWatchlist, setWatchlistIds } from '../../redux/slices/appSlice';
+import {
+  useGetMeQuery,
+  useLogoutMutation,
+} from '../../redux/services/authService';
+import {
+  useGetFollowingFeedQuery,
+  useGetUserReviewsQuery,
+  useGetWatchlistQuery,
+} from '../../redux/services/socialService';
+import { transformApiMovie } from '../../utils/helpers';
+import { IPost, IWatchlistItem } from '../../entities';
+import { MainStackParamList } from '../../navigations/navigationParamsList';
 
 type ProfileTab = 'Posts' | 'Reviews' | 'Watchlist';
 
 export function ProfileScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const dispatch = useAppDispatch();
-  const {showSuccess} = useToast();
+  const { showSuccess, showError } = useToast();
 
-  const profile = useAppSelector(state => state.app.profile);
+  const isAuthenticated = useAppSelector(state => state.auth.isAuthenticated);
   const authUser = useAppSelector(state => state.auth.user);
-  const posts = useAppSelector(state => state.app.posts);
-  const reviews = useAppSelector(state => state.app.reviews);
-  const watchlist = useAppSelector(state => state.app.watchlist);
-  const catalogMovies = useAppSelector(state => state.app.catalogMovies);
+  const profile = useAppSelector(state => state.app.profile);
 
   const [tab, setTab] = useState<ProfileTab>('Posts');
   const [refreshing, setRefreshing] = useState(false);
 
-  const allMovies = [
-    ...seedMovies,
-    ...catalogMovies.filter(cm => !seedMovies.some(sm => sm.id === cm.id)),
-  ];
+  // Fetch current user from backend
+  const { data: meData, refetch: refetchMe } = useGetMeQuery(undefined, {
+    skip: !isAuthenticated,
+  });
 
-  const userPosts = posts.filter(p => p.handle === profile.handle);
-  const userReviews = reviews.filter(r => r.handle === profile.handle);
-  const watchedCount = Object.values(watchlist).filter(s => s === 'watched').length;
-  const watchlistMovies = allMovies.filter(m => watchlist[m.id]);
+  // Sync backend user into Redux profile
+  useEffect(() => {
+    if (!meData?.data) return;
+    const u = meData.data;
+    dispatch(updateUser(u));
+    dispatch(
+      setProfile({
+        name: u.displayName,
+        handle: u.username,
+        bio: u.bio ?? '',
+        avatar: u.displayName.slice(0, 2).toUpperCase(),
+        favoriteGenres: [],
+        languages: u.preferredLanguages ?? [],
+      }),
+    );
+  }, [meData]);
 
-  const handleSignOut = () => {
+  const username = authUser?.username ?? profile.handle;
+
+  const {
+    data: feedData,
+    isLoading: feedLoading,
+    refetch: refetchFeed,
+  } = useGetFollowingFeedQuery({ limit: 50 }, { skip: !isAuthenticated });
+
+  const {
+    data: reviewsData,
+    isLoading: reviewsLoading,
+    refetch: refetchReviews,
+  } = useGetUserReviewsQuery(username, { skip: !username });
+
+  const {
+    data: watchlistData,
+    isLoading: watchlistLoading,
+    refetch: refetchWatchlist,
+  } = useGetWatchlistQuery(undefined, { skip: !isAuthenticated });
+
+  // Sync watchlist into local Redux for MovieDetailScreen badge use
+  useEffect(() => {
+    if (!watchlistData?.data) return;
+    const statusMap: Record<string, 'want' | 'watched'> = {};
+    const idMap: Record<string, string> = {};
+    watchlistData.data.forEach((item: IWatchlistItem) => {
+      const movieId = String(item.providerMovieId);
+      statusMap[movieId] = item.status === 'WATCHED' ? 'watched' : 'want';
+      idMap[movieId] = item._id;
+    });
+    dispatch(setWatchlist(statusMap));
+    dispatch(setWatchlistIds(idMap));
+  }, [watchlistData]);
+
+  const [logout] = useLogoutMutation();
+
+  const myPosts: IPost[] = (feedData?.data ?? []).filter(
+    p => p.authorId === username,
+  );
+
+  const myReviews = reviewsData?.data ?? [];
+
+  const watchlistItems: IWatchlistItem[] = watchlistData?.data ?? [];
+  const watchedCount = watchlistItems.filter(i => i.status === 'WATCHED').length;
+
+  const handleSignOut = async () => {
+    try {
+      await logout().unwrap();
+    } catch {
+      // Even if the logout API fails, clear local auth
+    }
     dispatch(clearAuth());
     showSuccess('Signed out');
   };
 
-  const handleLike = (post: IPost) => {
-    dispatch(
-      updatePost({
-        id: post.id,
-        changes: {
-          liked: !post.liked,
-          likes: post.liked ? post.likes - 1 : post.likes + 1,
-        },
-      }),
-    );
-  };
-
   const handleRefresh = async () => {
     setRefreshing(true);
-    await new Promise(r => setTimeout(r, 600));
+    await Promise.all([refetchMe(), refetchFeed(), refetchReviews(), refetchWatchlist()]);
     setRefreshing(false);
   };
 
@@ -106,31 +163,17 @@ export function ProfileScreen() {
         {profile.bio ? (
           <Text style={styles.bio}>{profile.bio}</Text>
         ) : null}
-        {profile.favoriteGenres.length > 0 && (
-          <View style={styles.tags}>
-            {profile.favoriteGenres.map(g => (
-              <View key={g} style={styles.tag}>
-                <Text style={styles.tagText}>{g}</Text>
-              </View>
-            ))}
-            {profile.languages.slice(0, 2).map(l => (
-              <View key={l} style={[styles.tag, styles.tagLanguage]}>
-                <Text style={styles.tagText}>{l}</Text>
-              </View>
-            ))}
-          </View>
-        )}
         <View style={styles.stats}>
           <View style={styles.statItem}>
             <Text style={styles.statValue}>{watchedCount}</Text>
             <Text style={styles.statLabel}>watched</Text>
           </View>
           <View style={styles.statItem}>
-            <Text style={styles.statValue}>{userReviews.length}</Text>
+            <Text style={styles.statValue}>{myReviews.length}</Text>
             <Text style={styles.statLabel}>reviews</Text>
           </View>
           <View style={styles.statItem}>
-            <Text style={styles.statValue}>{userPosts.length}</Text>
+            <Text style={styles.statValue}>{myPosts.length}</Text>
             <Text style={styles.statLabel}>posts</Text>
           </View>
         </View>
@@ -155,7 +198,8 @@ export function ProfileScreen() {
   );
 
   const render_posts = () => {
-    if (!userPosts.length) {
+    if (feedLoading) return <ActivityIndicator color={COLOR.primary1} />;
+    if (!myPosts.length) {
       return (
         <EmptyState
           icon="✳"
@@ -166,19 +210,16 @@ export function ProfileScreen() {
     }
     return (
       <View style={styles.postList}>
-        {userPosts.map(post => (
-          <PostCard
-            key={post.id}
-            post={post}
-            onLike={() => handleLike(post)}
-          />
+        {myPosts.map(post => (
+          <PostCard key={post._id} post={post} />
         ))}
       </View>
     );
   };
 
   const render_reviews = () => {
-    if (!userReviews.length) {
+    if (reviewsLoading) return <ActivityIndicator color={COLOR.primary1} />;
+    if (!myReviews.length) {
       return (
         <EmptyState
           icon="✍️"
@@ -189,8 +230,8 @@ export function ProfileScreen() {
     }
     return (
       <View style={styles.reviewList}>
-        {userReviews.map(review => (
-          <View key={review.id} style={styles.reviewItem}>
+        {myReviews.map((review: any) => (
+          <View key={String(review._id)} style={styles.reviewItem}>
             <Text style={styles.reviewTitle}>{review.title || 'Review'}</Text>
             <Text style={styles.reviewBody} numberOfLines={3}>
               {review.body}
@@ -205,7 +246,11 @@ export function ProfileScreen() {
   };
 
   const render_watchlist = () => {
-    if (!watchlistMovies.length) {
+    if (watchlistLoading) return <ActivityIndicator color={COLOR.primary1} />;
+    const movies = watchlistItems
+      .filter(i => i.movie)
+      .map(i => transformApiMovie(i.movie!));
+    if (!movies.length) {
       return (
         <EmptyState
           icon="🔖"
@@ -216,22 +261,12 @@ export function ProfileScreen() {
     }
     return (
       <View style={styles.grid}>
-        {watchlistMovies.map(movie => (
-          <MovieCard
-            key={movie.id}
-            movie={movie}
-            watchlistStatus={watchlist[movie.id] as 'want' | 'watched'}
-          />
+        {movies.map(movie => (
+          <MovieCard key={movie.id} movie={movie} />
         ))}
       </View>
     );
   };
-
-  const render_signout = () => (
-    <TouchableOpacity onPress={handleSignOut} style={styles.signOutButton}>
-      <Text style={styles.signOutText}>Sign out</Text>
-    </TouchableOpacity>
-  );
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -254,20 +289,17 @@ export function ProfileScreen() {
           {tab === 'Reviews' && render_reviews()}
           {tab === 'Watchlist' && render_watchlist()}
         </View>
-        {render_signout()}
+        <TouchableOpacity onPress={handleSignOut} style={styles.signOutButton}>
+          <Text style={styles.signOutText}>Sign out</Text>
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLOR.bg,
-  },
-  scroll: {
-    paddingBottom: scale(40),
-  },
+  safe: { flex: 1, backgroundColor: COLOR.bg },
+  scroll: { paddingBottom: scale(40) },
   cover: {
     height: scale(100),
     backgroundColor: COLOR.surface,
@@ -290,13 +322,8 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     fontWeight: FONT_WEIGHT.semiBold,
   },
-  head: {
-    padding: scale(16),
-    gap: scale(14),
-  },
-  headInfo: {
-    gap: scale(8),
-  },
+  head: { padding: scale(16), gap: scale(14) },
+  headInfo: { gap: scale(8) },
   nameRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -307,11 +334,7 @@ const styles = StyleSheet.create({
     color: COLOR.text,
     fontWeight: FONT_WEIGHT.extraBold,
   },
-  handle: {
-    fontSize: FONT_SIZE.sm,
-    color: COLOR.textMuted,
-    marginTop: scale(2),
-  },
+  handle: { fontSize: FONT_SIZE.sm, color: COLOR.textMuted, marginTop: scale(2) },
   editButton: {
     paddingHorizontal: scale(14),
     paddingVertical: scale(7),
@@ -330,32 +353,7 @@ const styles = StyleSheet.create({
     color: COLOR.textMuted,
     lineHeight: FONT_SIZE.sm * 1.5,
   },
-  tags: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: scale(6),
-  },
-  tag: {
-    backgroundColor: COLOR.surface,
-    borderWidth: 1,
-    borderColor: COLOR.border,
-    borderRadius: scale(10),
-    paddingHorizontal: scale(10),
-    paddingVertical: scale(3),
-  },
-  tagLanguage: {
-    borderColor: `${COLOR.primary1}44`,
-    backgroundColor: `${COLOR.primary1}11`,
-  },
-  tagText: {
-    fontSize: FONT_SIZE.xs,
-    color: COLOR.textMuted,
-  },
-  stats: {
-    flexDirection: 'row',
-    gap: scale(20),
-    paddingTop: scale(4),
-  },
+  stats: { flexDirection: 'row', gap: scale(20), paddingTop: scale(4) },
   statItem: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -366,10 +364,7 @@ const styles = StyleSheet.create({
     color: COLOR.text,
     fontWeight: FONT_WEIGHT.bold,
   },
-  statLabel: {
-    fontSize: FONT_SIZE.sm,
-    color: COLOR.textMuted,
-  },
+  statLabel: { fontSize: FONT_SIZE.sm, color: COLOR.textMuted },
   tabs: {
     flexDirection: 'row',
     borderBottomWidth: 1,
@@ -383,28 +378,16 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
   },
-  tabButtonActive: {
-    borderBottomColor: COLOR.primary1,
-  },
+  tabButtonActive: { borderBottomColor: COLOR.primary1 },
   tabText: {
     fontSize: FONT_SIZE.sm,
     color: COLOR.textMuted,
     fontWeight: FONT_WEIGHT.medium,
   },
-  tabTextActive: {
-    color: COLOR.primary1,
-    fontWeight: FONT_WEIGHT.semiBold,
-  },
-  tabContent: {
-    paddingHorizontal: scale(16),
-    paddingTop: scale(16),
-  },
-  postList: {
-    gap: scale(12),
-  },
-  reviewList: {
-    gap: scale(10),
-  },
+  tabTextActive: { color: COLOR.primary1, fontWeight: FONT_WEIGHT.semiBold },
+  tabContent: { paddingHorizontal: scale(16), paddingTop: scale(16) },
+  postList: { gap: scale(12) },
+  reviewList: { gap: scale(10) },
   reviewItem: {
     backgroundColor: COLOR.surface,
     borderRadius: scale(10),
@@ -428,11 +411,7 @@ const styles = StyleSheet.create({
     color: COLOR.primary1,
     marginTop: scale(2),
   },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: scale(12),
-  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: scale(12) },
   signOutButton: {
     marginHorizontal: scale(16),
     marginTop: scale(32),

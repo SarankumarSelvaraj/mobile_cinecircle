@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -18,22 +18,23 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {useAppSelector, useAppDispatch, useToast} from '../../hooks';
-import {addReview, updateReview} from '../../redux/slices/appSlice';
-import {RatingInput} from '../../components/common/Rating';
-import {Button} from '../../components/common/Button';
-import {generateId} from '../../utils/helpers';
-import {movies as seedMovies} from '../../utils/storeData';
-import {IReview} from '../../entities';
+import { scale, moderateScale } from 'react-native-size-matters';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MainStackParamList } from '../../navigations/navigationParamsList';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { useAppSelector, useToast } from '../../hooks';
+import {
+  useCreateReviewMutation,
+  useUpdateReviewMutation,
+} from '../../redux/services/socialService';
+import { RatingInput } from '../../components/common/Rating';
+import { Button } from '../../components/common/Button';
+import { movies as seedMovies } from '../../utils/storeData';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'WriteReview'>;
 
-export function WriteReviewScreen({route, navigation}: Props) {
+export function WriteReviewScreen({ route, navigation }: Props) {
   const {
     movieId,
     providerMovieId,
@@ -44,10 +45,8 @@ export function WriteReviewScreen({route, navigation}: Props) {
     existingSpoiler,
   } = route.params;
 
-  const dispatch = useAppDispatch();
-  const {showSuccess, showError} = useToast();
-  const profile = useAppSelector(state => state.app.profile);
-  const authUser = useAppSelector(state => state.auth.user);
+  const { showSuccess, showError } = useToast();
+  const isAuthenticated = useAppSelector(state => state.auth.isAuthenticated);
 
   const isEditing = !!existingReviewId;
   const movie = seedMovies.find(m => m.id === movieId);
@@ -56,8 +55,11 @@ export function WriteReviewScreen({route, navigation}: Props) {
   const [title, setTitle] = useState(existingTitle ?? '');
   const [body, setBody] = useState(existingBody ?? '');
   const [spoiler, setSpoiler] = useState(existingSpoiler ?? false);
-  const [submitting, setSubmitting] = useState(false);
-  const [errors, setErrors] = useState<{rating?: string; body?: string}>({});
+  const [errors, setErrors] = useState<{ rating?: string; body?: string }>({});
+
+  const [createReview, { isLoading: creating }] = useCreateReviewMutation();
+  const [updateReview, { isLoading: updating }] = useUpdateReviewMutation();
+  const submitting = creating || updating;
 
   const validate = (): boolean => {
     const next: typeof errors = {};
@@ -70,46 +72,30 @@ export function WriteReviewScreen({route, navigation}: Props) {
 
   const handleSubmit = async () => {
     if (!validate()) return;
-    setSubmitting(true);
 
     try {
       if (isEditing && existingReviewId) {
-        dispatch(
-          updateReview({
-            id: existingReviewId,
-            changes: {rating, title, body, containsSpoilers: spoiler, spoiler},
-          }),
-        );
+        await updateReview({
+          reviewId: existingReviewId,
+          rating,
+          title,
+          body,
+          containsSpoilers: spoiler,
+        }).unwrap();
         showSuccess('Review updated');
       } else {
-        const newReview: IReview = {
-          _id: generateId(),
-          id: generateId(),
-          userId: {
-            username: profile.handle,
-            displayName: profile.name,
-          },
-          movieId,
+        await createReview({
           providerMovieId,
           rating,
           title,
           body,
           containsSpoilers: spoiler,
-          spoiler,
-          createdAt: 'Just now',
-          updatedAt: 'Just now',
-          user: profile.name,
-          handle: profile.handle,
-          avatar: profile.avatar,
-        };
-        dispatch(addReview(newReview));
+        }).unwrap();
         showSuccess('Review published');
       }
       navigation.goBack();
     } catch (err: any) {
-      showError('Failed to save review. Try again.');
-    } finally {
-      setSubmitting(false);
+      showError(err?.data?.error?.message ?? 'Failed to save review. Try again.');
     }
   };
 
@@ -156,7 +142,7 @@ export function WriteReviewScreen({route, navigation}: Props) {
               value={body}
               onChangeText={v => {
                 setBody(v);
-                if (errors.body) setErrors(e => ({...e, body: undefined}));
+                if (errors.body) setErrors(e => ({ ...e, body: undefined }));
               }}
               style={[
                 styles.input,
@@ -167,9 +153,9 @@ export function WriteReviewScreen({route, navigation}: Props) {
               placeholderTextColor={COLOR.textMuted}
               multiline
               textAlignVertical="top"
-              maxLength={2000}
+              maxLength={4000}
             />
-            <Text style={styles.charCount}>{body.length} / 2000</Text>
+            <Text style={styles.charCount}>{body.length} / 4000</Text>
             {errors.body && (
               <Text style={styles.errorText}>{errors.body}</Text>
             )}
@@ -185,7 +171,7 @@ export function WriteReviewScreen({route, navigation}: Props) {
             <Switch
               value={spoiler}
               onValueChange={setSpoiler}
-              trackColor={{false: COLOR.border, true: `${COLOR.primary1}66`}}
+              trackColor={{ false: COLOR.border, true: `${COLOR.primary1}66` }}
               thumbColor={spoiler ? COLOR.primary1 : COLOR.grey600}
             />
           </View>
@@ -195,8 +181,8 @@ export function WriteReviewScreen({route, navigation}: Props) {
               submitting
                 ? 'Saving…'
                 : isEditing
-                ? 'Update review'
-                : 'Publish review'
+                  ? 'Update review'
+                  : 'Publish review'
             }
             onPress={handleSubmit}
             disabled={submitting}

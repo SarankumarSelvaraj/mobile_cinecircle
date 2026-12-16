@@ -5,28 +5,42 @@
  * Copyright ©
  *************************************************/
 
-import {apiClient} from './apiClient';
+import { apiClient } from './apiClient';
 
 export interface ApiMovie {
-  providerMovieId: number;
+  // OMDb backend returns IMDb IDs like "tt0111161" (string)
+  providerMovieId: string;
   title: string;
   year?: number | null;
   releaseDate?: string;
   originalLanguage?: string;
+  language?: string;
+  genres?: string[];
   genreIds?: number[];
   providerRating?: number | null;
+  imdbRating?: number | null;
+  imdbVotes?: string | null;
   providerVoteCount?: number;
   overview?: string;
   posterPath?: string | null;
   backdropPath?: string | null;
   runtime?: number | null;
-  director?: {name?: string} | null;
+  director?: string | { name?: string } | null;
+  rated?: string | null;
+  released?: string | null;
+  cast?: string[];
+  writers?: string[];
+  awards?: string | null;
+  country?: string | null;
+  ratings?: Array<{ Source: string; Value: string }>;
+  type?: string;
+  source?: { name: string; url: string };
 }
 
 export interface MoviesListResponse {
   success: boolean;
   data: ApiMovie[];
-  meta?: {hasMore: boolean; nextCursor?: string};
+  meta?: { hasMore: boolean; nextCursor?: string };
 }
 
 export interface MovieDetailResponse {
@@ -37,7 +51,7 @@ export interface MovieDetailResponse {
 export interface MovieReviewsResponse {
   success: boolean;
   data: any[];
-  meta?: {hasMore: boolean; nextCursor?: string};
+  meta?: { hasMore: boolean; nextCursor?: string };
 }
 
 export const moviesService = apiClient.injectEndpoints({
@@ -57,17 +71,18 @@ export const moviesService = apiClient.injectEndpoints({
       providesTags: ['Movie'],
     }),
 
-    getMovieByProviderId: builder.query<MovieDetailResponse, number>({
-      query: providerId => `/movies/provider/${providerId}`,
-      providesTags: (_result, _error, providerId) => [
-        {type: 'Movie', id: providerId},
+    // IMDb ID string e.g. "tt0111161"
+    getMovieByProviderId: builder.query<MovieDetailResponse, string>({
+      query: imdbId => `/movies/provider/${imdbId}`,
+      providesTags: (_result, _error, imdbId) => [
+        { type: 'Movie', id: imdbId },
       ],
     }),
 
     getMovieReviews: builder.query<MovieReviewsResponse, string>({
-      query: movieId => `/movies/${movieId}/reviews`,
-      providesTags: (_result, _error, movieId) => [
-        {type: 'Review', id: movieId},
+      query: providerMovieId => `/reviews/movie/${providerMovieId}`,
+      providesTags: (_result, _error, providerMovieId) => [
+        { type: 'Review', id: providerMovieId },
       ],
     }),
 

@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -16,84 +16,81 @@ import {
   KeyboardAvoidingView,
   Platform,
   ListRenderItem,
+  ActivityIndicator,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {IComment, IPost} from '../../entities';
-import {Avatar} from '../../components/common/Avatar';
-import {PostCard} from '../../components/post/PostCard';
-import {EmptyState} from '../../components/common/EmptyState';
-import {useAppSelector, useAppDispatch, useToast} from '../../hooks';
+import { scale, moderateScale } from 'react-native-size-matters';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MainStackParamList } from '../../navigations/navigationParamsList';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { IComment, IPost } from '../../entities';
+import { Avatar } from '../../components/common/Avatar';
+import { PostCard } from '../../components/post/PostCard';
+import { EmptyState } from '../../components/common/EmptyState';
+import { useAppSelector, useAppDispatch, useToast } from '../../hooks';
 import {
-  addComment,
-  updatePost,
-  setPostComments,
-  updateComment,
-  removeComment,
-} from '../../redux/slices/appSlice';
-import {generateId} from '../../utils/helpers';
+  useGetPostQuery,
+  useGetCommentsQuery,
+  useCreateCommentMutation,
+  useLikePostMutation,
+} from '../../redux/services/socialService';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'PostDetail'>;
 
-export function PostDetailScreen({route}: Props) {
-  const {postId} = route.params;
-  const dispatch = useAppDispatch();
-  const {showSuccess} = useToast();
+export function PostDetailScreen({ route }: Props) {
+  const { postId } = route.params;
+  const { showSuccess, showError } = useToast();
 
   const profile = useAppSelector(state => state.app.profile);
-  const posts = useAppSelector(state => state.app.posts);
-  const postComments = useAppSelector(state => state.app.postComments);
 
-  const post = posts.find(p => p.id === postId);
-  const comments = postComments[postId] ?? [];
+  const { data: postData, isLoading: postLoading } = useGetPostQuery(postId);
+  const {
+    data: commentsData,
+    isLoading: commentsLoading,
+    refetch: refetchComments,
+  } = useGetCommentsQuery(postId);
+
+  const [createComment, { isLoading: submitting }] = useCreateCommentMutation();
+  const [likePost] = useLikePostMutation();
+
+  const post: IPost | null = postData?.data ?? null;
+  const comments: IComment[] = (commentsData?.data ?? []).map((c: any) => ({
+    _id: String(c._id),
+    id: String(c._id),
+    postId,
+    authorId: c.authorId?.username ?? '',
+    body: c.body,
+    text: c.body,
+    createdAt: c.createdAt ?? '',
+    updatedAt: c.updatedAt ?? '',
+    user: c.authorId?.displayName ?? '',
+    handle: c.authorId?.username ?? '',
+    avatar: (c.authorId?.displayName ?? '??').slice(0, 2).toUpperCase(),
+  }));
 
   const [commentText, setCommentText] = useState('');
-  const [submitting, setSubmitting] = useState(false);
 
-  const handleLike = (p: IPost) => {
-    dispatch(
-      updatePost({
-        id: p.id,
-        changes: {
-          liked: !p.liked,
-          likes: p.liked ? p.likes - 1 : p.likes + 1,
-        },
-      }),
-    );
+  const handleLike = async (p: IPost) => {
+    try {
+      await likePost({ postId: p._id, liked: p.liked }).unwrap();
+    } catch {
+      showError('Failed to update like.');
+    }
   };
 
   const handleAddComment = async () => {
     if (!commentText.trim()) return;
-    setSubmitting(true);
-    const comment: IComment = {
-      _id: generateId(),
-      id: generateId(),
-      postId,
-      authorId: profile.handle,
-      body: commentText.trim(),
-      text: commentText.trim(),
-      createdAt: 'Just now',
-      updatedAt: 'Just now',
-      user: profile.name,
-      handle: profile.handle,
-      avatar: profile.avatar,
-    };
-    dispatch(addComment({postId, comment}));
-    dispatch(
-      updatePost({
-        id: postId,
-        changes: {commentCount: (post?.commentCount ?? 0) + 1},
-      }),
-    );
-    setCommentText('');
-    setSubmitting(false);
-    showSuccess('Comment added');
+    try {
+      await createComment({ postId, body: commentText.trim() }).unwrap();
+      setCommentText('');
+      showSuccess('Comment added');
+      refetchComments();
+    } catch (err: any) {
+      showError(err?.data?.error?.message ?? 'Failed to add comment.');
+    }
   };
 
-  const render_comment: ListRenderItem<IComment> = ({item}) => (
+  const render_comment: ListRenderItem<IComment> = ({ item }) => (
     <View style={styles.commentItem}>
       <Avatar
         initials={item.avatar}
@@ -129,15 +126,35 @@ export function PostDetailScreen({route}: Props) {
           styles.sendButton,
           (!commentText.trim() || submitting) && styles.sendButtonDisabled,
         ]}>
-        <Text style={styles.sendButtonText}>↑</Text>
+        {submitting ? (
+          <ActivityIndicator size="small" color={COLOR.bg} />
+        ) : (
+          <Text style={styles.sendButtonText}>↑</Text>
+        )}
       </TouchableOpacity>
     </View>
   );
 
+  if (postLoading) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <ActivityIndicator
+          color={COLOR.primary1}
+          size="large"
+          style={styles.loader}
+        />
+      </SafeAreaView>
+    );
+  }
+
   if (!post) {
     return (
       <SafeAreaView style={styles.safe}>
-        <EmptyState icon="🔍" title="Post not found" text="This post may have been removed." />
+        <EmptyState
+          icon="🔍"
+          title="Post not found"
+          text="This post may have been removed."
+        />
       </SafeAreaView>
     );
   }
@@ -150,22 +167,28 @@ export function PostDetailScreen({route}: Props) {
         keyboardVerticalOffset={80}>
         <FlatList
           data={comments}
-          keyExtractor={item => item.id}
+          keyExtractor={item => item._id}
           renderItem={render_comment}
           ListHeaderComponent={
             <View style={styles.postWrapper}>
               <PostCard post={post} onLike={() => handleLike(post)} />
-              <Text style={styles.commentsHeading}>
-                {comments.length} comment{comments.length !== 1 ? 's' : ''}
-              </Text>
+              {commentsLoading ? (
+                <ActivityIndicator color={COLOR.primary1} />
+              ) : (
+                <Text style={styles.commentsHeading}>
+                  {comments.length} comment{comments.length !== 1 ? 's' : ''}
+                </Text>
+              )}
             </View>
           }
           ListEmptyComponent={
-            <EmptyState
-              icon="💬"
-              title="No comments yet"
-              text="Be the first to leave a thought."
-            />
+            commentsLoading ? null : (
+              <EmptyState
+                icon="💬"
+                title="No comments yet"
+                text="Be the first to leave a thought."
+              />
+            )
           }
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
@@ -180,6 +203,9 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: COLOR.bg,
+  },
+  loader: {
+    flex: 1,
   },
   container: {
     flex: 1,

@@ -28,7 +28,8 @@ export type MainStackParamList = {
   HomeTabs: undefined;
   MovieDetail: {
     movieId: string;
-    providerMovieId?: number;
+    // IMDb ID string ("tt0111161") for OMDb-sourced movies, or omitted for seed-only movies
+    providerMovieId?: string;
   };
   WriteReview: {
     movieId: string;

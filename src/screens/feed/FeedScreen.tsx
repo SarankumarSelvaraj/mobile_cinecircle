@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState, useCallback} from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,88 +17,79 @@ import {
   KeyboardAvoidingView,
   Platform,
   ListRenderItem,
+  ActivityIndicator,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {useNavigation} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {IPost} from '../../entities';
-import {PostCard} from '../../components/post/PostCard';
-import {Avatar} from '../../components/common/Avatar';
-import {EmptyState} from '../../components/common/EmptyState';
-import {PostCardSkeleton} from '../../components/common/SkeletonCard';
-import {useAppSelector, useAppDispatch, useToast} from '../../hooks';
-import {addPost, updatePost, removePost} from '../../redux/slices/appSlice';
-import {generateId} from '../../utils/helpers';
-import {seedPosts} from '../../utils/storeData';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
+import { scale, moderateScale } from 'react-native-size-matters';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { IPost } from '../../entities';
+import { PostCard } from '../../components/post/PostCard';
+import { Avatar } from '../../components/common/Avatar';
+import { EmptyState } from '../../components/common/EmptyState';
+import { PostCardSkeleton } from '../../components/common/SkeletonCard';
+import { useAppSelector, useAppDispatch, useToast } from '../../hooks';
+import { updatePost } from '../../redux/slices/appSlice';
+import {
+  useGetFollowingFeedQuery,
+  useCreatePostMutation,
+  useLikePostMutation,
+} from '../../redux/services/socialService';
+import { MainStackParamList } from '../../navigations/navigationParamsList';
 
 export function FeedScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const dispatch = useAppDispatch();
-  const {showSuccess, showError} = useToast();
+  const { showSuccess, showError } = useToast();
 
   const profile = useAppSelector(state => state.app.profile);
-  const authUser = useAppSelector(state => state.auth.user);
-  const storePosts = useAppSelector(state => state.app.posts);
+  const isAuthenticated = useAppSelector(state => state.auth.isAuthenticated);
 
   const [tab, setTab] = useState<'following' | 'foryou'>('following');
   const [draft, setDraft] = useState('');
-  const [posting, setPosting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [initialized, setInitialized] = useState(false);
 
-  // Use seeded posts if no posts in store
-  const posts = storePosts.length > 0 ? storePosts : seedPosts;
+  const {
+    data: feedData,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetFollowingFeedQuery(
+    { limit: 30 },
+    { skip: !isAuthenticated },
+  );
 
-  React.useEffect(() => {
-    if (!initialized && storePosts.length === 0) {
-      seedPosts.forEach(p => dispatch(addPost(p)));
-      setInitialized(true);
-    }
-  }, []);
+  const [createPost, { isLoading: posting }] = useCreatePostMutation();
+  const [likePost] = useLikePostMutation();
 
+  const posts: IPost[] = feedData?.data ?? [];
   const displayPosts =
-    tab === 'following'
-      ? posts
-      : [...posts].sort((a, b) => b.likes - a.likes);
+    tab === 'foryou'
+      ? [...posts].sort((a, b) => b.likes - a.likes)
+      : posts;
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    await new Promise(r => setTimeout(r, 800));
+    await refetch();
     setRefreshing(false);
-  }, []);
+  }, [refetch]);
 
   const handlePost = async () => {
     if (!draft.trim()) return;
-    setPosting(true);
-    const newPost: IPost = {
-      _id: generateId(),
-      id: generateId(),
-      authorId: profile.handle,
-      author: {username: profile.handle, displayName: profile.name},
-      text: draft.trim(),
-      visibility: 'PUBLIC',
-      likes: 0,
-      liked: false,
-      comments: 0,
-      commentCount: 0,
-      createdAt: 'Just now',
-      updatedAt: 'Just now',
-      user: profile.name,
-      handle: profile.handle,
-      avatar: profile.avatar,
-      time: 'Just now',
-    };
-    dispatch(addPost(newPost));
-    setDraft('');
-    setPosting(false);
-    showSuccess('Post shared');
+    try {
+      await createPost({ text: draft.trim(), visibility: 'PUBLIC' }).unwrap();
+      setDraft('');
+      showSuccess('Post shared');
+      refetch();
+    } catch (err: any) {
+      showError(err?.data?.error?.message ?? 'Failed to post. Try again.');
+    }
   };
 
-  const handleLike = (post: IPost) => {
+  const handleLike = async (post: IPost) => {
+    // Optimistic UI update
     dispatch(
       updatePost({
         id: post.id,
@@ -108,6 +99,17 @@ export function FeedScreen() {
         },
       }),
     );
+    try {
+      await likePost({ postId: post._id, liked: post.liked }).unwrap();
+    } catch {
+      // Revert on failure
+      dispatch(
+        updatePost({
+          id: post.id,
+          changes: { liked: post.liked, likes: post.likes },
+        }),
+      );
+    }
   };
 
   const render_header = () => (
@@ -145,7 +147,11 @@ export function FeedScreen() {
             (!draft.trim() || posting) && styles.postButtonDisabled,
           ]}
           accessibilityLabel="Post">
-          <Text style={styles.postButtonText}>↑</Text>
+          {posting ? (
+            <ActivityIndicator size="small" color={COLOR.bg} />
+          ) : (
+            <Text style={styles.postButtonText}>↑</Text>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -175,21 +181,32 @@ export function FeedScreen() {
     </View>
   );
 
-  const render_item: ListRenderItem<IPost> = ({item}) => (
+  const render_item: ListRenderItem<IPost> = ({ item }) => (
     <PostCard
       post={item}
       onLike={() => handleLike(item)}
-      onComment={() => navigation.navigate('PostDetail', {postId: item.id})}
+      onComment={() => navigation.navigate('PostDetail', { postId: item._id })}
     />
   );
 
-  const render_empty = () => (
-    <EmptyState
-      icon="💬"
-      title="Your circle is quiet"
-      text="Follow a few film lovers and their stories will show up here."
-    />
-  );
+  const render_empty = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.skeletonList}>
+          {[1, 2, 3].map(k => (
+            <PostCardSkeleton key={k} />
+          ))}
+        </View>
+      );
+    }
+    return (
+      <EmptyState
+        icon="💬"
+        title="Your circle is quiet"
+        text="Follow a few film lovers and their stories will show up here."
+      />
+    );
+  };
 
   const render_separator = () => <View style={styles.separator} />;
 
@@ -200,7 +217,7 @@ export function FeedScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FlatList
           data={displayPosts}
-          keyExtractor={item => item.id}
+          keyExtractor={item => item._id}
           renderItem={render_item}
           ListHeaderComponent={
             <View>
@@ -215,7 +232,7 @@ export function FeedScreen() {
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
-              refreshing={refreshing}
+              refreshing={refreshing || isFetching}
               onRefresh={handleRefresh}
               tintColor={COLOR.primary1}
               colors={[COLOR.primary1]}
@@ -338,5 +355,8 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: scale(10),
+  },
+  skeletonList: {
+    gap: scale(12),
   },
 });

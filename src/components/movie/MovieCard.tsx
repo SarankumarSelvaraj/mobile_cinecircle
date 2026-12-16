@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -14,16 +14,16 @@ import {
   Image,
   Dimensions,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {useNavigation} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {IMovie} from '../../entities';
-import {getPosterUrl, truncateText} from '../../utils/helpers';
-import {RatingDisplay} from '../common/Rating';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
+import { scale, moderateScale } from 'react-native-size-matters';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { IMovie } from '../../entities';
+import { getPosterUrl, truncateText } from '../../utils/helpers';
+import { RatingDisplay } from '../common/Rating';
+import { MainStackParamList } from '../../navigations/navigationParamsList';
 
-const {width} = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - scale(16) * 2 - scale(12)) / 2;
 
 type MovieCardProps = {
@@ -43,12 +43,17 @@ export function MovieCard({
   const posterUrl = getPosterUrl(movie.posterPath, 'w342');
 
   const handlePress = () => {
+    // providerMovieId from OMDb is a string like "tt0111161".
+    // Seed movies use a slug id — no valid provider ID in that case.
+    const imdbId =
+      typeof movie.providerMovieId === 'string' &&
+        /^tt\d+$/.test(movie.providerMovieId)
+        ? movie.providerMovieId
+        : undefined;
+
     navigation.navigate('MovieDetail', {
       movieId: movie.id,
-      providerMovieId:
-        typeof movie.providerMovieId === 'number'
-          ? movie.providerMovieId
-          : Number(movie.providerMovieId),
+      providerMovieId: imdbId,
     });
   };
 
@@ -56,7 +61,7 @@ export function MovieCard({
     if (posterUrl && !imageError) {
       return (
         <Image
-          source={{uri: posterUrl}}
+          source={{ uri: posterUrl }}
           style={styles.poster}
           resizeMode="cover"
           onError={() => setImageError(true)}
@@ -69,7 +74,7 @@ export function MovieCard({
         style={[
           styles.poster,
           styles.posterFallback,
-          {backgroundColor: movie.accent},
+          { backgroundColor: movie.accent },
         ]}>
         <Text style={styles.posterFallbackText}>
           {movie.title.slice(0, 2).toUpperCase()}
@@ -108,7 +113,7 @@ export function MovieCard({
           <TouchableOpacity
             onPress={onWatchlistToggle}
             style={styles.watchlistButton}
-            hitSlop={{top: 8, right: 8, bottom: 8, left: 8}}
+            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
             accessibilityLabel={
               watchlistStatus ? 'Remove from watchlist' : 'Add to watchlist'
             }>

@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -16,28 +16,28 @@ import {
   RefreshControl,
   Dimensions,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {useNavigation} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import { scale, moderateScale } from 'react-native-size-matters';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {IMovie} from '../../entities';
-import {MovieCard} from '../../components/movie/MovieCard';
-import {EmptyState} from '../../components/common/EmptyState';
-import {MovieCardSkeleton} from '../../components/common/SkeletonCard';
-import {RatingDisplay} from '../../components/common/Rating';
-import {useGetTrendingMoviesQuery} from '../../redux/services/moviesService';
-import {transformApiMovie, getPosterUrl, getBackdropUrl, truncateText} from '../../utils/helpers';
-import {movies as seedMovies} from '../../utils/storeData';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { IMovie } from '../../entities';
+import { MovieCard } from '../../components/movie/MovieCard';
+import { EmptyState } from '../../components/common/EmptyState';
+import { MovieCardSkeleton } from '../../components/common/SkeletonCard';
+import { RatingDisplay } from '../../components/common/Rating';
+import { useGetTrendingMoviesQuery } from '../../redux/services/moviesService';
+import { transformApiMovie, getPosterUrl, getBackdropUrl, truncateText } from '../../utils/helpers';
+import { movies as seedMovies } from '../../utils/storeData';
+import { MainStackParamList } from '../../navigations/navigationParamsList';
 
-const {width} = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 export function TrendingScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<MainStackParamList>>();
-  const {data, isLoading, error, refetch} = useGetTrendingMoviesQuery();
+  const { data, isLoading, error, refetch } = useGetTrendingMoviesQuery();
   const [refreshing, setRefreshing] = useState(false);
 
   const trendingMovies: IMovie[] = data?.data
@@ -60,23 +60,28 @@ export function TrendingScreen() {
 
     return (
       <TouchableOpacity
-        onPress={() =>
+        onPress={() => {
+          const imdbId =
+            typeof featured.providerMovieId === 'string' &&
+              /^tt\d+$/.test(featured.providerMovieId)
+              ? featured.providerMovieId
+              : undefined;
           navigation.navigate('MovieDetail', {
             movieId: featured.id,
-            providerMovieId: Number(featured.providerMovieId),
-          })
-        }
+            providerMovieId: imdbId,
+          });
+        }}
         activeOpacity={0.9}
         style={styles.featured}>
         {backdropUrl || posterUrl ? (
           <Image
-            source={{uri: backdropUrl || posterUrl}}
+            source={{ uri: backdropUrl || posterUrl }}
             style={styles.featuredImage}
             resizeMode="cover"
           />
         ) : (
           <View
-            style={[styles.featuredImage, {backgroundColor: featured.accent}]}
+            style={[styles.featuredImage, { backgroundColor: featured.accent }]}
           />
         )}
         <LinearGradient

@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -16,31 +16,36 @@ import {
   Dimensions,
   ActivityIndicator,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import { scale, moderateScale } from 'react-native-size-matters';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {IMovie, IReview} from '../../entities';
-import {Avatar} from '../../components/common/Avatar';
-import {RatingDisplay} from '../../components/common/Rating';
-import {Button} from '../../components/common/Button';
-import {EmptyState} from '../../components/common/EmptyState';
-import {useAppSelector, useAppDispatch, useToast} from '../../hooks';
-import {useGetMovieByProviderIdQuery, useGetMovieReviewsQuery} from '../../redux/services/moviesService';
-import {setWatchlistItem, removeWatchlistItem} from '../../redux/slices/appSlice';
-import {transformApiMovie, getPosterUrl, getBackdropUrl, formatRelativeTime} from '../../utils/helpers';
-import {movies as seedMovies, seedReviews} from '../../utils/storeData';
+import { MainStackParamList } from '../../navigations/navigationParamsList';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { IMovie, IReview } from '../../entities';
+import { Avatar } from '../../components/common/Avatar';
+import { RatingDisplay } from '../../components/common/Rating';
+import { Button } from '../../components/common/Button';
+import { EmptyState } from '../../components/common/EmptyState';
+import { useAppSelector, useAppDispatch, useToast } from '../../hooks';
+import { useGetMovieByProviderIdQuery, useGetMovieReviewsQuery } from '../../redux/services/moviesService';
+import {
+  useAddToWatchlistMutation,
+  useUpdateWatchlistItemMutation,
+  useRemoveFromWatchlistMutation,
+} from '../../redux/services/socialService';
+import { setWatchlistItem, removeWatchlistItem, setWatchlistId } from '../../redux/slices/appSlice';
+import { transformApiMovie, getPosterUrl, getBackdropUrl, formatRelativeTime } from '../../utils/helpers';
+import { movies as seedMovies, seedReviews } from '../../utils/storeData';
 
-const {width} = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 type Props = NativeStackScreenProps<MainStackParamList, 'MovieDetail'>;
 
-export function MovieDetailScreen({route, navigation}: Props) {
-  const {movieId, providerMovieId} = route.params;
+export function MovieDetailScreen({ route, navigation }: Props) {
+  const { movieId, providerMovieId } = route.params;
   const dispatch = useAppDispatch();
-  const {showSuccess} = useToast();
+  const { showSuccess } = useToast();
 
   const watchlist = useAppSelector(state => state.app.watchlist);
   const reviews = useAppSelector(state => state.app.reviews);
@@ -50,17 +55,30 @@ export function MovieDetailScreen({route, navigation}: Props) {
   // Try to find movie in seed data first
   const seedMovie = seedMovies.find(m => m.id === movieId);
 
-  const {data: movieData, isLoading: movieLoading} = useGetMovieByProviderIdQuery(
-    providerMovieId ?? 0,
-    {skip: !providerMovieId || !!seedMovie},
+  // providerMovieId is an IMDb ID string like "tt0111161" for OMDb-sourced movies.
+  const validImdbId =
+    typeof providerMovieId === 'string' && /^tt\d+$/.test(providerMovieId)
+      ? providerMovieId
+      : null;
+
+  // Numeric ID extracted from the IMDb string (e.g. "tt0111161" → 111161).
+  // The backend reviews table stores providerMovieId as a Number.
+  const numericProviderMovieId = validImdbId
+    ? parseInt(validImdbId.replace('tt', ''), 10)
+    : null;
+
+  const { data: movieData, isLoading: movieLoading } = useGetMovieByProviderIdQuery(
+    validImdbId ?? '',
+    { skip: !validImdbId || !!seedMovie },
   );
 
   const movie: IMovie | null = seedMovie ??
     (movieData?.data ? transformApiMovie(movieData.data) : null);
 
-  const {data: reviewsData, isLoading: reviewsLoading} = useGetMovieReviewsQuery(
-    String(providerMovieId ?? movieId),
-    {skip: !providerMovieId && !movieId},
+  // Fetch reviews using the numeric provider ID; skip for seed-only movies.
+  const { data: reviewsData, isLoading: reviewsLoading } = useGetMovieReviewsQuery(
+    numericProviderMovieId !== null ? String(numericProviderMovieId) : '',
+    { skip: numericProviderMovieId === null },
   );
 
   const movieReviews: IReview[] = reviews.filter(r => r.movieId === movieId)
@@ -72,7 +90,7 @@ export function MovieDetailScreen({route, navigation}: Props) {
           id: String(r._id ?? r.id),
           userId: r.userId,
           movieId,
-          providerMovieId: providerMovieId ?? 0,
+          providerMovieId: r.providerMovieId ?? 0,
           rating: r.rating,
           title: r.title ?? '',
           body: r.body,
@@ -82,28 +100,66 @@ export function MovieDetailScreen({route, navigation}: Props) {
           updatedAt: r.updatedAt ?? '',
           user: (r.userId as any)?.displayName ?? r.user ?? '',
           handle: (r.userId as any)?.username ?? r.handle ?? '',
-          avatar: '',
+          avatar: (r.userId as any)?.avatarUrl ?? '',
         })),
     );
 
   const watchlistStatus = movie ? watchlist[movie.id] : undefined;
+  const watchlistIds = useAppSelector(state => state.app.watchlistIds);
+  const isAuthenticated = useAppSelector(state => state.auth.isAuthenticated);
 
-  const handleWatchlistToggle = () => {
-    if (!movie) return;
+  const [addToWatchlist] = useAddToWatchlistMutation();
+  const [updateWatchlistItem] = useUpdateWatchlistItemMutation();
+  const [removeFromWatchlist] = useRemoveFromWatchlistMutation();
+
+  const handleWatchlistToggle = async () => {
+    if (!movie || !numericProviderMovieId) return;
     if (watchlistStatus) {
+      const itemId = watchlistIds[movie.id];
+      if (itemId) {
+        try {
+          await removeFromWatchlist(itemId).unwrap();
+        } catch { }
+      }
       dispatch(removeWatchlistItem(movie.id));
       showSuccess('Removed from watchlist');
     } else {
-      dispatch(setWatchlistItem({id: movie.id, status: 'want'}));
+      try {
+        const result = await addToWatchlist({
+          providerMovieId: numericProviderMovieId,
+          status: 'WANT_TO_WATCH',
+        }).unwrap();
+        if (result?.data?._id) {
+          dispatch(setWatchlistId({ movieId: movie.id, itemId: result.data._id }));
+        }
+      } catch { }
+      dispatch(setWatchlistItem({ id: movie.id, status: 'want' }));
       showSuccess('Added to your watchlist');
     }
   };
 
-  const handleMarkWatched = () => {
-    if (!movie) return;
-    dispatch(setWatchlistItem({id: movie.id, status: 'watched'}));
+  const handleMarkWatched = async () => {
+    if (!movie || !numericProviderMovieId) return;
+    const itemId = watchlistIds[movie.id];
+    if (itemId) {
+      try {
+        await updateWatchlistItem({ itemId, status: 'WATCHED' }).unwrap();
+      } catch { }
+    } else {
+      try {
+        const result = await addToWatchlist({
+          providerMovieId: numericProviderMovieId,
+          status: 'WATCHED',
+        }).unwrap();
+        if (result?.data?._id) {
+          dispatch(setWatchlistId({ movieId: movie.id, itemId: result.data._id }));
+        }
+      } catch { }
+    }
+    dispatch(setWatchlistItem({ id: movie.id, status: 'watched' }));
     showSuccess('Marked as watched');
   };
+
 
   if (movieLoading && !seedMovie) {
     return (
@@ -128,12 +184,12 @@ export function MovieDetailScreen({route, navigation}: Props) {
     <View style={styles.backdrop}>
       {backdropUrl || posterUrl ? (
         <Image
-          source={{uri: backdropUrl || posterUrl}}
+          source={{ uri: backdropUrl || posterUrl }}
           style={styles.backdropImage}
           resizeMode="cover"
         />
       ) : (
-        <View style={[styles.backdropImage, {backgroundColor: movie.accent}]} />
+        <View style={[styles.backdropImage, { backgroundColor: movie.accent }]} />
       )}
       <LinearGradient
         colors={['transparent', COLOR.bg]}
@@ -147,12 +203,12 @@ export function MovieDetailScreen({route, navigation}: Props) {
       <View style={styles.posterWrapper}>
         {posterUrl ? (
           <Image
-            source={{uri: posterUrl}}
+            source={{ uri: posterUrl }}
             style={styles.poster}
             resizeMode="cover"
           />
         ) : (
-          <View style={[styles.poster, {backgroundColor: movie.accent}]}>
+          <View style={[styles.poster, { backgroundColor: movie.accent }]}>
             <Text style={styles.posterFallback}>
               {movie.title.slice(0, 2).toUpperCase()}
             </Text>
@@ -184,8 +240,8 @@ export function MovieDetailScreen({route, navigation}: Props) {
           watchlistStatus === 'watched'
             ? '✓ Watched'
             : watchlistStatus
-            ? '🔖 In watchlist'
-            : '+ Want to watch'
+              ? '🔖 In watchlist'
+              : '+ Want to watch'
         }
         onPress={handleWatchlistToggle}
         variant={watchlistStatus ? 'secondary' : 'primary'}
@@ -204,7 +260,7 @@ export function MovieDetailScreen({route, navigation}: Props) {
         onPress={() =>
           navigation.navigate('WriteReview', {
             movieId: movie.id,
-            providerMovieId: providerMovieId ?? Number(movie.providerMovieId),
+            providerMovieId: numericProviderMovieId ?? 0,
           })
         }
         variant="outline"
@@ -247,7 +303,7 @@ export function MovieDetailScreen({route, navigation}: Props) {
         {isSpoiler && !isVisible ? (
           <TouchableOpacity
             onPress={() =>
-              setSpoilerVisible(v => ({...v, [review.id]: true}))
+              setSpoilerVisible(v => ({ ...v, [review.id]: true }))
             }
             style={styles.spoilerButton}>
             <Text style={styles.spoilerButtonText}>
@@ -339,7 +395,7 @@ const styles = StyleSheet.create({
   },
   posterWrapper: {
     shadowColor: COLOR.black,
-    shadowOffset: {width: 0, height: 4},
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 8,
     elevation: 8,

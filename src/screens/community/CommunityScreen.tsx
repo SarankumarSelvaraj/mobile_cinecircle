@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -14,44 +14,63 @@ import {
   TouchableOpacity,
   ListRenderItem,
   RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {useNavigation} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {IPerson} from '../../entities';
-import {Avatar} from '../../components/common/Avatar';
-import {EmptyState} from '../../components/common/EmptyState';
-import {useAppSelector, useAppDispatch, useToast} from '../../hooks';
-import {addFollowing, removeFollowing} from '../../redux/slices/appSlice';
-import {people} from '../../utils/storeData';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
+import { scale, moderateScale } from 'react-native-size-matters';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { IUser } from '../../entities';
+import { Avatar } from '../../components/common/Avatar';
+import { EmptyState } from '../../components/common/EmptyState';
+import { useAppSelector, useToast } from '../../hooks';
+import {
+  useGetSuggestedUsersQuery,
+  useFollowUserMutation,
+} from '../../redux/services/socialService';
+import { MainStackParamList } from '../../navigations/navigationParamsList';
 
 export function CommunityScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>();
-  const dispatch = useAppDispatch();
-  const {showSuccess} = useToast();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<MainStackParamList>>();
+  const { showSuccess, showError } = useToast();
 
-  const following = useAppSelector(state => state.app.following);
+  const isAuthenticated = useAppSelector(state => state.auth.isAuthenticated);
   const authUser = useAppSelector(state => state.auth.user);
 
   const [refreshing, setRefreshing] = useState(false);
 
-  const handleFollow = (handle: string) => {
-    const isFollowing = following.includes(handle);
-    if (isFollowing) {
-      dispatch(removeFollowing(handle));
-      showSuccess('Unfollowed');
-    } else {
-      dispatch(addFollowing(handle));
-      showSuccess(`Following @${handle}`);
+  // Fetch suggested users from backend
+  const {
+    data: usersData,
+    isLoading,
+    refetch,
+  } = useGetSuggestedUsersQuery();
+
+  const [followUser] = useFollowUserMutation();
+
+  const users: IUser[] = usersData?.data ?? [];
+
+  const handleFollow = async (user: IUser) => {
+    try {
+      await followUser({
+        userId: user._id ?? user.id,
+        following: (user as any).isFollowing ?? false,
+      }).unwrap();
+      const isNowFollowing = !((user as any).isFollowing ?? false);
+      showSuccess(
+        isNowFollowing ? `Following @${user.username}` : 'Unfollowed',
+      );
+      refetch();
+    } catch (err: any) {
+      showError(err?.data?.error?.message ?? 'Failed to update follow.');
     }
   };
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await new Promise(r => setTimeout(r, 600));
+    await refetch();
     setRefreshing(false);
   };
 
@@ -64,86 +83,90 @@ export function CommunityScreen() {
           Follow curious viewers, thoughtful reviewers, and regional-cinema fans.
         </Text>
       </View>
-      <View style={styles.memberCount}>
-        <Text style={styles.memberCountText}>👥 2,408 film lovers</Text>
-      </View>
+      {users.length > 0 && (
+        <View style={styles.memberCount}>
+          <Text style={styles.memberCountText}>
+            👥 {users.length} film lovers
+          </Text>
+        </View>
+      )}
     </View>
   );
 
-  const render_banner = () => (
-    <View style={styles.banner}>
-      <View style={styles.bannerAvatars}>
-        {['RN', 'KI', 'DS', 'AR'].map((initials, i) => (
-          <View key={i} style={[styles.bannerAvatarWrapper, {marginLeft: i > 0 ? scale(-10) : 0}]}>
-            <Avatar initials={initials} hue={i + 1} size={28} />
-          </View>
-        ))}
-      </View>
-      <View style={styles.bannerContent}>
-        <Text style={styles.bannerTitle}>
-          Your circle is where the good conversations happen.
-        </Text>
-        <Text style={styles.bannerSubtitle}>
-          Follow people whose taste makes you curious.
-        </Text>
-      </View>
-    </View>
-  );
+  const render_person: ListRenderItem<IUser> = ({ item, index }) => {
+    const isFollowing = (item as any).isFollowing ?? false;
+    const isSelf = authUser?.username === item.username;
+    const avatarInitials = item.displayName?.slice(0, 2).toUpperCase() ?? '??';
 
-  const render_person: ListRenderItem<IPerson> = ({item, index}) => {
-    const isFollowing = following.includes(item.handle);
     return (
-      <View style={[styles.personCard, {borderTopColor: `${['#5986a6', '#729576', '#d4a25b', '#a78bfa', '#bd8f7a', '#ce994e'][index % 6]}44`}]}>
+      <View style={styles.personCard}>
         <View style={styles.personCardAccent}>
-          <Text style={styles.personCardNumber}>#{String(index + 1).padStart(2, '0')}</Text>
+          <Text style={styles.personCardNumber}>
+            #{String(index + 1).padStart(2, '0')}
+          </Text>
         </View>
         <TouchableOpacity
-          onPress={() => navigation.navigate('UserProfile', {username: item.handle})}
+          onPress={() =>
+            navigation.navigate('UserProfile', { username: item.username })
+          }
           style={styles.personMain}>
-          <Avatar initials={item.avatar} hue={index + 1} size={48} />
+          <Avatar initials={avatarInitials} hue={index + 1} size={48} />
           <View style={styles.personInfo}>
-            <Text style={styles.personName}>{item.name}</Text>
-            <Text style={styles.personHandle}>@{item.handle}</Text>
-            <Text style={styles.personBio} numberOfLines={2}>{item.bio}</Text>
+            <Text style={styles.personName}>{item.displayName}</Text>
+            <Text style={styles.personHandle}>@{item.username}</Text>
+            {item.bio ? (
+              <Text style={styles.personBio} numberOfLines={2}>
+                {item.bio}
+              </Text>
+            ) : null}
           </View>
         </TouchableOpacity>
-        <View style={styles.personFooter}>
-          <Text style={styles.personStats}>
-            <Text style={styles.personStatValue}>{item.followers.toLocaleString()}</Text>
-            <Text style={styles.personStatLabel}> followers</Text>
-          </Text>
-          <TouchableOpacity
-            onPress={() => handleFollow(item.handle)}
-            style={[
-              styles.followButton,
-              isFollowing && styles.followingButton,
-            ]}>
-            <Text
+        {!isSelf && isAuthenticated && (
+          <View style={styles.personFooter}>
+            <Text style={styles.personStats} />
+            <TouchableOpacity
+              onPress={() => handleFollow(item)}
               style={[
-                styles.followButtonText,
-                isFollowing && styles.followingButtonText,
+                styles.followButton,
+                isFollowing && styles.followingButton,
               ]}>
-              {isFollowing ? '✓ Following' : '+ Follow'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+              <Text
+                style={[
+                  styles.followButtonText,
+                  isFollowing && styles.followingButtonText,
+                ]}>
+                {isFollowing ? '✓ Following' : '+ Follow'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
     );
   };
 
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <ActivityIndicator
+          color={COLOR.primary1}
+          size="large"
+          style={styles.loader}
+        />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <FlatList
-        data={people}
-        keyExtractor={item => item.id}
+        data={users}
+        keyExtractor={item => item._id ?? item.id}
         renderItem={render_person}
         ListHeaderComponent={
           <View>
             {render_heading()}
-            {render_banner()}
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>People to know</Text>
-              <Text style={styles.sectionSub}>Based on films you enjoy</Text>
             </View>
           </View>
         }
@@ -170,10 +193,8 @@ export function CommunityScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLOR.bg,
-  },
+  safe: { flex: 1, backgroundColor: COLOR.bg },
+  loader: { flex: 1 },
   list: {
     paddingHorizontal: scale(16),
     paddingBottom: scale(32),
@@ -202,58 +223,13 @@ const styles = StyleSheet.create({
     color: COLOR.textMuted,
     lineHeight: FONT_SIZE.sm * 1.5,
   },
-  memberCount: {
-    alignSelf: 'flex-start',
-  },
-  memberCountText: {
-    fontSize: FONT_SIZE.sm,
-    color: COLOR.textMuted,
-  },
-  banner: {
-    flexDirection: 'row',
-    backgroundColor: COLOR.surface,
-    borderRadius: scale(12),
-    borderWidth: 1,
-    borderColor: COLOR.border,
-    padding: scale(14),
-    gap: scale(12),
-    alignItems: 'center',
-    marginBottom: scale(8),
-  },
-  bannerAvatars: {
-    flexDirection: 'row',
-  },
-  bannerAvatarWrapper: {
-    borderWidth: 2,
-    borderColor: COLOR.bg,
-    borderRadius: scale(16),
-  },
-  bannerContent: {
-    flex: 1,
-    gap: scale(2),
-  },
-  bannerTitle: {
-    fontSize: FONT_SIZE.sm,
-    color: COLOR.text,
-    fontWeight: FONT_WEIGHT.semiBold,
-    lineHeight: FONT_SIZE.sm * 1.4,
-  },
-  bannerSubtitle: {
-    fontSize: FONT_SIZE.xs,
-    color: COLOR.textMuted,
-  },
-  sectionHeader: {
-    marginBottom: scale(4),
-  },
+  memberCount: { alignSelf: 'flex-start' },
+  memberCountText: { fontSize: FONT_SIZE.sm, color: COLOR.textMuted },
+  sectionHeader: { marginBottom: scale(4) },
   sectionTitle: {
     fontSize: FONT_SIZE.xl,
     color: COLOR.text,
     fontWeight: FONT_WEIGHT.bold,
-  },
-  sectionSub: {
-    fontSize: FONT_SIZE.sm,
-    color: COLOR.textMuted,
-    marginTop: scale(2),
   },
   personCard: {
     backgroundColor: COLOR.surface,
@@ -261,7 +237,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLOR.border,
     overflow: 'hidden',
-    gap: scale(0),
   },
   personCardAccent: {
     backgroundColor: COLOR.surfaceRaised,
@@ -282,19 +257,13 @@ const styles = StyleSheet.create({
     gap: scale(12),
     alignItems: 'flex-start',
   },
-  personInfo: {
-    flex: 1,
-    gap: scale(2),
-  },
+  personInfo: { flex: 1, gap: scale(2) },
   personName: {
     fontSize: FONT_SIZE.md,
     color: COLOR.text,
     fontWeight: FONT_WEIGHT.semiBold,
   },
-  personHandle: {
-    fontSize: FONT_SIZE.sm,
-    color: COLOR.textMuted,
-  },
+  personHandle: { fontSize: FONT_SIZE.sm, color: COLOR.textMuted },
   personBio: {
     fontSize: FONT_SIZE.sm,
     color: COLOR.textMuted,
@@ -303,23 +272,14 @@ const styles = StyleSheet.create({
   },
   personFooter: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     paddingHorizontal: scale(14),
     paddingVertical: scale(10),
     borderTopWidth: 1,
     borderTopColor: COLOR.border,
   },
-  personStats: {
-    fontSize: FONT_SIZE.sm,
-  },
-  personStatValue: {
-    color: COLOR.text,
-    fontWeight: FONT_WEIGHT.semiBold,
-  },
-  personStatLabel: {
-    color: COLOR.textMuted,
-  },
+  personStats: { flex: 1 },
   followButton: {
     paddingHorizontal: scale(16),
     paddingVertical: scale(7),
@@ -336,7 +296,5 @@ const styles = StyleSheet.create({
     color: COLOR.bg,
     fontWeight: FONT_WEIGHT.semiBold,
   },
-  followingButtonText: {
-    color: COLOR.textMuted,
-  },
+  followingButtonText: { color: COLOR.textMuted },
 });

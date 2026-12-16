@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -16,23 +16,27 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import {scale} from 'react-native-size-matters';
-import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {useAppSelector, useAppDispatch, useToast} from '../../hooks';
-import {setProfile} from '../../redux/slices/appSlice';
-import {Button} from '../../components/common/Button';
-import {GENRES, LANGUAGES} from '../../utils/constants';
-import {IProfile} from '../../entities';
+import { scale } from 'react-native-size-matters';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MainStackParamList } from '../../navigations/navigationParamsList';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { useAppSelector, useAppDispatch, useToast } from '../../hooks';
+import { setProfile } from '../../redux/slices/appSlice';
+import { updateUser } from '../../redux/slices/authSlice';
+import { useUpdateProfileMutation } from '../../redux/services/socialService';
+import { Button } from '../../components/common/Button';
+import { GENRES, LANGUAGES } from '../../utils/constants';
+import { IProfile } from '../../entities';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'EditProfile'>;
 
-export function EditProfileScreen({navigation}: Props) {
+export function EditProfileScreen({ navigation }: Props) {
   const dispatch = useAppDispatch();
-  const {showSuccess, showError} = useToast();
+  const { showSuccess, showError } = useToast();
   const profile = useAppSelector(state => state.app.profile);
+
+  const [updateProfile, { isLoading: apiSaving }] = useUpdateProfileMutation();
 
   const [name, setName] = useState(profile.name);
   const [handle, setHandle] = useState(profile.handle);
@@ -43,8 +47,7 @@ export function EditProfileScreen({navigation}: Props) {
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>(
     profile.languages,
   );
-  const [saving, setSaving] = useState(false);
-  const [errors, setErrors] = useState<{name?: string; handle?: string}>({});
+  const [errors, setErrors] = useState<{ name?: string; handle?: string }>({});
 
   const toggleGenre = (genre: string) => {
     setSelectedGenres(prev =>
@@ -72,24 +75,35 @@ export function EditProfileScreen({navigation}: Props) {
 
   const handleSave = async () => {
     if (!validate()) return;
-    setSaving(true);
-    const nextProfile: IProfile = {
-      name: name.trim(),
-      handle: handle.trim(),
-      bio: bio.trim(),
-      avatar: name
-        .split(' ')
-        .map(w => w[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase(),
-      favoriteGenres: selectedGenres,
-      languages: selectedLanguages,
-    };
-    dispatch(setProfile(nextProfile));
-    setSaving(false);
-    showSuccess('Profile updated');
-    navigation.goBack();
+    try {
+      const result = await updateProfile({
+        displayName: name.trim(),
+        username: handle.trim(),
+        bio: bio.trim(),
+      }).unwrap();
+      // Sync updated user into Redux
+      if (result?.data) {
+        dispatch(updateUser(result.data));
+      }
+      const nextProfile: IProfile = {
+        name: name.trim(),
+        handle: handle.trim(),
+        bio: bio.trim(),
+        avatar: name
+          .split(' ')
+          .map(w => w[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase(),
+        favoriteGenres: selectedGenres,
+        languages: selectedLanguages,
+      };
+      dispatch(setProfile(nextProfile));
+      showSuccess('Profile updated');
+      navigation.goBack();
+    } catch (err: any) {
+      showError(err?.data?.error?.message ?? 'Failed to save profile.');
+    }
   };
 
   const render_field = (
@@ -186,13 +200,13 @@ export function EditProfileScreen({navigation}: Props) {
           showsVerticalScrollIndicator={false}>
           {render_field('DISPLAY NAME', name, v => {
             setName(v);
-            if (errors.name) setErrors(e => ({...e, name: undefined}));
-          }, {placeholder: 'Your display name', error: errors.name, maxLength: 50})}
+            if (errors.name) setErrors(e => ({ ...e, name: undefined }));
+          }, { placeholder: 'Your display name', error: errors.name, maxLength: 50 })}
 
           {render_field('USERNAME', handle, v => {
             setHandle(v.toLowerCase().replace(/[^a-z0-9_]/g, ''));
-            if (errors.handle) setErrors(e => ({...e, handle: undefined}));
-          }, {placeholder: 'your_username', error: errors.handle, maxLength: 24})}
+            if (errors.handle) setErrors(e => ({ ...e, handle: undefined }));
+          }, { placeholder: 'your_username', error: errors.handle, maxLength: 24 })}
 
           {render_field('BIO', bio, setBio, {
             placeholder: 'Tell your circle who you are...',
@@ -204,10 +218,10 @@ export function EditProfileScreen({navigation}: Props) {
           {render_language_picker()}
 
           <Button
-            title={saving ? 'Saving…' : 'Save changes'}
+            title={apiSaving ? 'Saving…' : 'Save changes'}
             onPress={handleSave}
-            disabled={saving}
-            loading={saving}
+            disabled={apiSaving}
+            loading={apiSaving}
             fullWidth
             size="lg"
             style={styles.saveButton}

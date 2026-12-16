@@ -5,13 +5,13 @@
  * Copyright ©
  *************************************************/
 
-import {apiClient} from './apiClient';
-import {IUser, IPost, IComment, IReview, IWatchlistItem} from '../../entities';
+import { apiClient } from './apiClient';
+import { IUser, IPost, IComment, IReview, IWatchlistItem } from '../../entities';
 
 interface PaginatedResponse<T> {
   success: boolean;
   data: T[];
-  meta?: {hasMore: boolean; nextCursor?: string | null};
+  meta?: { hasMore: boolean; nextCursor?: string | null };
 }
 
 interface SingleResponse<T> {
@@ -85,7 +85,7 @@ export const socialService = apiClient.injectEndpoints({
   endpoints: builder => ({
     // Feed
     getFollowingFeed: builder.query<PaginatedResponse<IPost>, FeedParams>({
-      query: ({limit = 20, cursor} = {}) => {
+      query: ({ limit = 20, cursor } = {}) => {
         const params = new URLSearchParams();
         params.set('limit', String(limit));
         if (cursor) params.set('cursor', cursor);
@@ -96,13 +96,13 @@ export const socialService = apiClient.injectEndpoints({
 
     // Reviews
     createReview: builder.mutation<SingleResponse<IReview>, CreateReviewPayload>({
-      query: data => ({url: '/reviews', method: 'POST', body: data}),
+      query: data => ({ url: '/reviews', method: 'POST', body: data }),
       invalidatesTags: ['Review'],
     }),
 
     updateReview: builder.mutation<SingleResponse<IReview>, UpdateReviewPayload>(
       {
-        query: ({reviewId, ...data}) => ({
+        query: ({ reviewId, ...data }) => ({
           url: `/reviews/${reviewId}`,
           method: 'PATCH',
           body: data,
@@ -112,7 +112,7 @@ export const socialService = apiClient.injectEndpoints({
     ),
 
     deleteReview: builder.mutation<void, string>({
-      query: reviewId => ({url: `/reviews/${reviewId}`, method: 'DELETE'}),
+      query: reviewId => ({ url: `/reviews/${reviewId}`, method: 'DELETE' }),
       invalidatesTags: ['Review'],
     }),
 
@@ -123,17 +123,17 @@ export const socialService = apiClient.injectEndpoints({
 
     // Posts
     createPost: builder.mutation<SingleResponse<IPost>, CreatePostPayload>({
-      query: data => ({url: '/posts', method: 'POST', body: data}),
+      query: data => ({ url: '/posts', method: 'POST', body: data }),
       invalidatesTags: ['Post', 'Feed'],
     }),
 
     getPost: builder.query<SingleResponse<IPost>, string>({
       query: postId => `/posts/${postId}`,
-      providesTags: (_result, _error, postId) => [{type: 'Post', id: postId}],
+      providesTags: (_result, _error, postId) => [{ type: 'Post', id: postId }],
     }),
 
     updatePost: builder.mutation<SingleResponse<IPost>, UpdatePostPayload>({
-      query: ({postId, ...data}) => ({
+      query: ({ postId, ...data }) => ({
         url: `/posts/${postId}`,
         method: 'PATCH',
         body: data,
@@ -142,12 +142,12 @@ export const socialService = apiClient.injectEndpoints({
     }),
 
     deletePost: builder.mutation<void, string>({
-      query: postId => ({url: `/posts/${postId}`, method: 'DELETE'}),
+      query: postId => ({ url: `/posts/${postId}`, method: 'DELETE' }),
       invalidatesTags: ['Post', 'Feed'],
     }),
 
-    likePost: builder.mutation<void, {postId: string; liked: boolean}>({
-      query: ({postId, liked}) => ({
+    likePost: builder.mutation<void, { postId: string; liked: boolean }>({
+      query: ({ postId, liked }) => ({
         url: `/posts/${postId}/like`,
         method: liked ? 'DELETE' : 'POST',
       }),
@@ -158,7 +158,7 @@ export const socialService = apiClient.injectEndpoints({
     getComments: builder.query<PaginatedResponse<IComment>, string>({
       query: postId => `/posts/${postId}/comments`,
       providesTags: (_result, _error, postId) => [
-        {type: 'Comment', id: postId},
+        { type: 'Comment', id: postId },
       ],
     }),
 
@@ -166,13 +166,13 @@ export const socialService = apiClient.injectEndpoints({
       SingleResponse<IComment>,
       CreateCommentPayload
     >({
-      query: ({postId, ...data}) => ({
+      query: ({ postId, ...data }) => ({
         url: `/posts/${postId}/comments`,
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: (_result, _error, {postId}) => [
-        {type: 'Comment', id: postId},
+      invalidatesTags: (_result, _error, { postId }) => [
+        { type: 'Comment', id: postId },
       ],
     }),
 
@@ -180,7 +180,7 @@ export const socialService = apiClient.injectEndpoints({
       SingleResponse<IComment>,
       UpdateCommentPayload
     >({
-      query: ({commentId, ...data}) => ({
+      query: ({ commentId, ...data }) => ({
         url: `/comments/${commentId}`,
         method: 'PATCH',
         body: data,
@@ -206,15 +206,15 @@ export const socialService = apiClient.injectEndpoints({
       SingleResponse<IWatchlistItem>,
       WatchlistPayload
     >({
-      query: data => ({url: '/watchlist', method: 'POST', body: data}),
+      query: data => ({ url: '/watchlist', method: 'POST', body: data }),
       invalidatesTags: ['Watchlist'],
     }),
 
     updateWatchlistItem: builder.mutation<
       SingleResponse<IWatchlistItem>,
-      {itemId: string; status: 'WANT_TO_WATCH' | 'WATCHED'}
+      { itemId: string; status: 'WANT_TO_WATCH' | 'WATCHED' }
     >({
-      query: ({itemId, ...data}) => ({
+      query: ({ itemId, ...data }) => ({
         url: `/watchlist/${itemId}`,
         method: 'PATCH',
         body: data,
@@ -223,7 +223,7 @@ export const socialService = apiClient.injectEndpoints({
     }),
 
     removeFromWatchlist: builder.mutation<void, string>({
-      query: itemId => ({url: `/watchlist/${itemId}`, method: 'DELETE'}),
+      query: itemId => ({ url: `/watchlist/${itemId}`, method: 'DELETE' }),
       invalidatesTags: ['Watchlist'],
     }),
 
@@ -231,7 +231,7 @@ export const socialService = apiClient.injectEndpoints({
     getUserProfile: builder.query<SingleResponse<IUser>, string>({
       query: username => `/users/${username}`,
       providesTags: (_result, _error, username) => [
-        {type: 'User', id: username},
+        { type: 'User', id: username },
       ],
     }),
 
@@ -239,12 +239,12 @@ export const socialService = apiClient.injectEndpoints({
       SingleResponse<IUser>,
       UpdateProfilePayload
     >({
-      query: data => ({url: '/users/me', method: 'PATCH', body: data}),
+      query: data => ({ url: '/users/me', method: 'PATCH', body: data }),
       invalidatesTags: ['User'],
     }),
 
-    followUser: builder.mutation<void, {userId: string; following: boolean}>({
-      query: ({userId, following}) => ({
+    followUser: builder.mutation<void, { userId: string; following: boolean }>({
+      query: ({ userId, following }) => ({
         url: `/users/${userId}/follow`,
         method: following ? 'DELETE' : 'POST',
       }),
@@ -263,6 +263,11 @@ export const socialService = apiClient.injectEndpoints({
 
     searchUsers: builder.query<PaginatedResponse<IUser>, string>({
       query: q => `/users/search?q=${encodeURIComponent(q)}`,
+      providesTags: ['User'],
+    }),
+
+    getSuggestedUsers: builder.query<PaginatedResponse<IUser>, void>({
+      query: () => '/users/suggested',
       providesTags: ['User'],
     }),
   }),
@@ -296,4 +301,5 @@ export const {
   useGetFollowingQuery,
   useSearchUsersQuery,
   useLazySearchUsersQuery,
+  useGetSuggestedUsersQuery,
 } = socialService;
