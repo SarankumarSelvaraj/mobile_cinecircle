@@ -20,6 +20,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -121,7 +122,7 @@ export function FeedScreen() {
       <TouchableOpacity
         onPress={() => navigation.navigate('Trending')}
         style={styles.headerAction}>
-        <Text style={styles.headerActionIcon}>🔥</Text>
+        <Feather name="trending-up" size={moderateScale(18)} color={COLOR.textMuted} />
       </TouchableOpacity>
     </View>
   );
@@ -150,7 +151,7 @@ export function FeedScreen() {
           {posting ? (
             <ActivityIndicator size="small" color={COLOR.bg} />
           ) : (
-            <Text style={styles.postButtonText}>↑</Text>
+            <Feather name="send" size={moderateScale(15)} color={COLOR.bg} />
           )}
         </TouchableOpacity>
       </View>
@@ -175,7 +176,7 @@ export function FeedScreen() {
         style={[styles.tab, tab === 'foryou' && styles.tabActive]}>
         <Text
           style={[styles.tabText, tab === 'foryou' && styles.tabTextActive]}>
-          For you ✨
+          For you
         </Text>
       </TouchableOpacity>
     </View>
@@ -253,15 +254,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   list: {
-    paddingHorizontal: scale(16),
     paddingBottom: scale(32),
-    gap: scale(12),
   },
   pageHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: scale(16),
+    paddingHorizontal: scale(16),
   },
   eyebrow: {
     fontSize: FONT_SIZE.xs,
@@ -282,21 +282,18 @@ const styles = StyleSheet.create({
     backgroundColor: COLOR.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLOR.border,
-  },
-  headerActionIcon: {
-    fontSize: moderateScale(16),
   },
   composer: {
     flexDirection: 'row',
     gap: scale(10),
     backgroundColor: COLOR.surface,
-    borderRadius: scale(12),
-    borderWidth: 1,
-    borderColor: COLOR.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLOR.border,
     padding: scale(12),
-    marginBottom: scale(4),
+    paddingHorizontal: scale(16),
+    marginBottom: scale(0),
   },
   composerInput: {
     flex: 1,
@@ -322,11 +319,6 @@ const styles = StyleSheet.create({
   },
   postButtonDisabled: {
     opacity: 0.4,
-  },
-  postButtonText: {
-    fontSize: moderateScale(16),
-    color: COLOR.bg,
-    fontWeight: FONT_WEIGHT.bold,
   },
   tabs: {
     flexDirection: 'row',

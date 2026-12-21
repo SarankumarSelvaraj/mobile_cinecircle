@@ -6,9 +6,10 @@
  *************************************************/
 
 import React from 'react';
-import {View, Text, StyleSheet} from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
+import { View, Text, StyleSheet } from 'react-native';
+import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
 
 type EmptyStateProps = {
   icon?: string;
@@ -17,10 +18,24 @@ type EmptyStateProps = {
   action?: React.ReactNode;
 };
 
-export function EmptyState({icon = '✳', title, text, action}: EmptyStateProps) {
+const ICON_MAP: Record<string, string> = {
+  '🎬': 'film',
+  '💬': 'message-circle',
+  '🔍': 'search',
+  '🔖': 'bookmark',
+  '✓': 'check-circle',
+  '✳': 'film',
+  '✍️': 'edit-3',
+  '👥': 'users',
+};
+
+export function EmptyState({ icon = '✳', title, text, action }: EmptyStateProps) {
+  const featherName = (icon ? ICON_MAP[icon] : null) ?? 'film';
   return (
     <View style={styles.container}>
-      <Text style={styles.icon}>{icon}</Text>
+      <View style={styles.iconWrapper}>
+        <Feather name={featherName} size={moderateScale(28)} color={COLOR.textMuted} />
+      </View>
       <Text style={styles.title}>{title}</Text>
       {text && <Text style={styles.text}>{text}</Text>}
       {action && <View style={styles.actionWrapper}>{action}</View>}
@@ -35,8 +50,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: scale(24),
     gap: scale(8),
   },
-  icon: {
-    fontSize: moderateScale(32),
+  iconWrapper: {
+    width: scale(56),
+    height: scale(56),
+    borderRadius: scale(28),
+    backgroundColor: COLOR.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: scale(4),
   },
   title: {
@@ -46,10 +66,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   text: {
-    fontSize: FONT_SIZE.md,
+    fontSize: FONT_SIZE.sm,
     color: COLOR.textMuted,
     textAlign: 'center',
-    lineHeight: FONT_SIZE.md * 1.5,
+    lineHeight: FONT_SIZE.sm * 1.6,
   },
   actionWrapper: {
     marginTop: scale(8),

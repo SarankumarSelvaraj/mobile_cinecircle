@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -15,15 +15,16 @@ import {
   Modal,
   Pressable,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {useNavigation} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {IPost} from '../../entities';
-import {Avatar} from '../common/Avatar';
-import {useAppSelector, useAppDispatch, useToast} from '../../hooks';
-import {updatePost, removePost} from '../../redux/slices/appSlice';
-import {MainStackParamList} from '../../navigations/navigationParamsList';
+import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { IPost } from '../../entities';
+import { Avatar } from '../common/Avatar';
+import { useAppSelector, useAppDispatch, useToast } from '../../hooks';
+import { updatePost, removePost } from '../../redux/slices/appSlice';
+import { MainStackParamList } from '../../navigations/navigationParamsList';
 
 type PostCardProps = {
   post: IPost;
@@ -41,7 +42,7 @@ export function PostCard({
   const navigation =
     useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const dispatch = useAppDispatch();
-  const {showSuccess, showError} = useToast();
+  const { showSuccess, showError } = useToast();
   const profile = useAppSelector(state => state.app.profile);
   const authUser = useAppSelector(state => state.auth.user);
 
@@ -60,13 +61,13 @@ export function PostCard({
     if (onComment) {
       onComment();
     } else {
-      navigation.navigate('PostDetail', {postId: post.id});
+      navigation.navigate('PostDetail', { postId: post.id });
     }
   };
 
   const handleSaveEdit = () => {
     if (!editText.trim()) return;
-    dispatch(updatePost({id: post.id, changes: {text: editText.trim()}}));
+    dispatch(updatePost({ id: post.id, changes: { text: editText.trim() } }));
     setEditing(false);
     showSuccess('Post updated');
   };
@@ -80,7 +81,7 @@ export function PostCard({
   const render_header = () => (
     <View style={styles.header}>
       <TouchableOpacity
-        onPress={() => navigation.navigate('UserProfile', {username: post.handle})}
+        onPress={() => navigation.navigate('UserProfile', { username: post.handle })}
         style={styles.authorRow}>
         <Avatar initials={initials} hue={post.handle.length % 6} size={32} />
         <View>
@@ -91,9 +92,9 @@ export function PostCard({
       {isOwner && (
         <TouchableOpacity
           onPress={() => setMenuOpen(true)}
-          hitSlop={{top: 8, right: 8, bottom: 8, left: 8}}
+          hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
           accessibilityLabel="Post options">
-          <Text style={styles.menuIcon}>⋯</Text>
+          <Feather name="more-horizontal" size={moderateScale(18)} color={COLOR.textMuted} />
         </TouchableOpacity>
       )}
     </View>
@@ -132,15 +133,17 @@ export function PostCard({
   const render_actions = () => (
     <View style={styles.actions}>
       <TouchableOpacity onPress={handleLike} style={styles.actionButton}>
-        <Text style={[styles.actionIcon, post.liked && styles.actionIconLiked]}>
-          {post.liked ? '♥' : '♡'}
-        </Text>
+        <Feather
+          name="heart"
+          size={moderateScale(18)}
+          color={post.liked ? COLOR.error200 : COLOR.textMuted}
+        />
         <Text style={[styles.actionCount, post.liked && styles.actionCountLiked]}>
           {post.likes}
         </Text>
       </TouchableOpacity>
       <TouchableOpacity onPress={handleComment} style={styles.actionButton}>
-        <Text style={styles.actionIcon}>💬</Text>
+        <Feather name="message-circle" size={moderateScale(18)} color={COLOR.textMuted} />
         <Text style={styles.actionCount}>{post.commentCount ?? post.comments}</Text>
       </TouchableOpacity>
     </View>
@@ -160,12 +163,14 @@ export function PostCard({
               setMenuOpen(false);
               setEditing(true);
             }}>
-            <Text style={styles.menuItemText}>✏️ Edit post</Text>
+            <Feather name="edit-2" size={moderateScale(15)} color={COLOR.text} />
+            <Text style={styles.menuItemText}>Edit post</Text>
           </TouchableOpacity>
           <View style={styles.menuDivider} />
           <TouchableOpacity style={styles.menuItem} onPress={handleDelete}>
+            <Feather name="trash-2" size={moderateScale(15)} color={COLOR.error100} />
             <Text style={[styles.menuItemText, styles.menuItemDanger]}>
-              🗑 Delete post
+              Delete post
             </Text>
           </TouchableOpacity>
         </View>
@@ -186,10 +191,10 @@ export function PostCard({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: COLOR.surface,
-    borderRadius: scale(12),
-    borderWidth: 1,
-    borderColor: COLOR.border,
-    padding: scale(14),
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLOR.border,
+    paddingHorizontal: scale(16),
+    paddingVertical: scale(12),
     gap: scale(10),
   },
   header: {
@@ -212,15 +217,10 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.xs,
     color: COLOR.textMuted,
   },
-  menuIcon: {
-    fontSize: moderateScale(20),
-    color: COLOR.textMuted,
-    paddingHorizontal: scale(4),
-  },
   text: {
     fontSize: FONT_SIZE.md,
     color: COLOR.text,
-    lineHeight: FONT_SIZE.md * 1.55,
+    lineHeight: FONT_SIZE.md * 1.6,
   },
   editContainer: {
     gap: scale(8),
@@ -262,22 +262,13 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
-    gap: scale(16),
-    paddingTop: scale(2),
-    borderTopWidth: 1,
-    borderTopColor: COLOR.border,
+    gap: scale(18),
+    paddingTop: scale(4),
   },
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: scale(5),
-  },
-  actionIcon: {
-    fontSize: moderateScale(16),
-    color: COLOR.textMuted,
-  },
-  actionIconLiked: {
-    color: COLOR.error100,
   },
   actionCount: {
     fontSize: FONT_SIZE.sm,
@@ -288,19 +279,22 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'flex-end',
   },
   menu: {
     backgroundColor: COLOR.surface,
-    borderTopLeftRadius: scale(16),
-    borderTopRightRadius: scale(16),
-    borderWidth: 1,
+    borderTopLeftRadius: scale(20),
+    borderTopRightRadius: scale(20),
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLOR.border,
     padding: scale(8),
     paddingBottom: scale(32),
   },
   menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scale(12),
     paddingVertical: scale(14),
     paddingHorizontal: scale(16),
     borderRadius: scale(8),
@@ -313,7 +307,7 @@ const styles = StyleSheet.create({
     color: COLOR.error100,
   },
   menuDivider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: COLOR.border,
     marginHorizontal: scale(8),
   },

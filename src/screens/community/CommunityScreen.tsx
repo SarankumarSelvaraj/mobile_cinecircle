@@ -17,6 +17,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -85,8 +86,9 @@ export function CommunityScreen() {
       </View>
       {users.length > 0 && (
         <View style={styles.memberCount}>
+          <Feather name="users" size={moderateScale(12)} color={COLOR.textMuted} />
           <Text style={styles.memberCountText}>
-            👥 {users.length} film lovers
+            {users.length} film lovers
           </Text>
         </View>
       )}
@@ -130,12 +132,17 @@ export function CommunityScreen() {
                 styles.followButton,
                 isFollowing && styles.followingButton,
               ]}>
+              <Feather
+                name={isFollowing ? 'user-check' : 'user-plus'}
+                size={moderateScale(13)}
+                color={isFollowing ? COLOR.textMuted : COLOR.bg}
+              />
               <Text
                 style={[
                   styles.followButtonText,
                   isFollowing && styles.followingButtonText,
                 ]}>
-                {isFollowing ? '✓ Following' : '+ Follow'}
+                {isFollowing ? 'Following' : 'Follow'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -223,7 +230,7 @@ const styles = StyleSheet.create({
     color: COLOR.textMuted,
     lineHeight: FONT_SIZE.sm * 1.5,
   },
-  memberCount: { alignSelf: 'flex-start' },
+  memberCount: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: scale(4) },
   memberCountText: { fontSize: FONT_SIZE.sm, color: COLOR.textMuted },
   sectionHeader: { marginBottom: scale(4) },
   sectionTitle: {
@@ -281,7 +288,10 @@ const styles = StyleSheet.create({
   },
   personStats: { flex: 1 },
   followButton: {
-    paddingHorizontal: scale(16),
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scale(5),
+    paddingHorizontal: scale(14),
     paddingVertical: scale(7),
     backgroundColor: COLOR.primary1,
     borderRadius: scale(20),

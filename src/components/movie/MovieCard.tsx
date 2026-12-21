@@ -15,6 +15,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
@@ -92,9 +93,11 @@ export function MovieCard({
           styles.badge,
           watchlistStatus === 'watched' ? styles.badgeWatched : styles.badgeWant,
         ]}>
-        <Text style={styles.badgeText}>
-          {watchlistStatus === 'watched' ? '✓' : '⊕'}
-        </Text>
+        <Feather
+          name={watchlistStatus === 'watched' ? 'check' : 'bookmark'}
+          size={moderateScale(10)}
+          color={COLOR.white}
+        />
       </View>
     );
   };
@@ -117,9 +120,11 @@ export function MovieCard({
             accessibilityLabel={
               watchlistStatus ? 'Remove from watchlist' : 'Add to watchlist'
             }>
-            <Text style={styles.watchlistIcon}>
-              {watchlistStatus ? '🔖' : '＋'}
-            </Text>
+            <Feather
+              name={watchlistStatus ? 'bookmark' : 'plus'}
+              size={moderateScale(14)}
+              color={COLOR.white}
+            />
           </TouchableOpacity>
         )}
       </View>
@@ -183,11 +188,6 @@ const styles = StyleSheet.create({
   badgeWant: {
     backgroundColor: COLOR.primary1,
   },
-  badgeText: {
-    color: COLOR.white,
-    fontSize: FONT_SIZE.xs,
-    fontWeight: FONT_WEIGHT.bold,
-  },
   watchlistButton: {
     position: 'absolute',
     top: scale(8),
@@ -198,10 +198,6 @@ const styles = StyleSheet.create({
     backgroundColor: `${COLOR.black}80`,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  watchlistIcon: {
-    fontSize: FONT_SIZE.md,
-    color: COLOR.white,
   },
   info: {
     gap: scale(2),

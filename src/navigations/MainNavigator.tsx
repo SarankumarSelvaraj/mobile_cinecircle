@@ -10,6 +10,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, Text, StyleSheet } from 'react-native';
 import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
 import { MainStackParamList, MainTabParamList } from './navigationParamsList';
 import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../configs';
 import { FeedScreen } from '../screens/feed/FeedScreen';
@@ -30,15 +31,14 @@ const Stack = createNativeStackNavigator<MainStackParamList>();
 type TabIconProps = {
   label: string;
   focused: boolean;
-  icon: string;
+  iconName: string;
 };
 
-function TabIcon({ label, focused, icon }: TabIconProps) {
+function TabIcon({ label, focused, iconName }: TabIconProps) {
+  const color = focused ? COLOR.tabActive : COLOR.tabInactive;
   return (
     <View style={styles.tabItem}>
-      <Text style={[styles.tabIconText, focused && styles.tabIconActive]}>
-        {icon}
-      </Text>
+      <Feather name={iconName} size={moderateScale(22)} color={color} />
       <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>
         {label}
       </Text>
@@ -59,7 +59,7 @@ function BottomTabs() {
         component={FeedScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="Feed" focused={focused} icon="🏠" />
+            <TabIcon label="Feed" focused={focused} iconName="home" />
           ),
         }}
       />
@@ -68,7 +68,7 @@ function BottomTabs() {
         component={DiscoverScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="Discover" focused={focused} icon="🔍" />
+            <TabIcon label="Discover" focused={focused} iconName="search" />
           ),
         }}
       />
@@ -77,7 +77,7 @@ function BottomTabs() {
         component={WatchlistScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="Watchlist" focused={focused} icon="🎬" />
+            <TabIcon label="Watchlist" focused={focused} iconName="bookmark" />
           ),
         }}
       />
@@ -86,7 +86,7 @@ function BottomTabs() {
         component={CommunityScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="Community" focused={focused} icon="👥" />
+            <TabIcon label="Community" focused={focused} iconName="users" />
           ),
         }}
       />
@@ -95,7 +95,7 @@ function BottomTabs() {
         component={ProfileScreen}
         options={{
           tabBarIcon: ({ focused }) => (
-            <TabIcon label="Profile" focused={focused} icon="👤" />
+            <TabIcon label="Profile" focused={focused} iconName="user" />
           ),
         }}
       />
@@ -158,22 +158,15 @@ const styles = StyleSheet.create({
   tabBar: {
     backgroundColor: COLOR.surface,
     borderTopColor: COLOR.border,
-    borderTopWidth: 1,
-    height: scale(60),
-    paddingBottom: scale(4),
-    paddingTop: scale(4),
+    borderTopWidth: StyleSheet.hairlineWidth,
+    height: scale(62),
+    paddingBottom: scale(6),
+    paddingTop: scale(6),
   },
   tabItem: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-  },
-  tabIconText: {
-    fontSize: moderateScale(20),
-    opacity: 0.5,
-  },
-  tabIconActive: {
-    opacity: 1,
+    gap: 3,
   },
   tabLabel: {
     fontSize: FONT_SIZE.xs,

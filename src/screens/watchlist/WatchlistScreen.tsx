@@ -15,7 +15,8 @@ import {
   ListRenderItem,
   ActivityIndicator,
 } from 'react-native';
-import { scale } from 'react-native-size-matters';
+import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
 import { IMovie, IWatchlistItem } from '../../entities';

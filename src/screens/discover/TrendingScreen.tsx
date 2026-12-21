@@ -17,6 +17,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -88,7 +89,8 @@ export function TrendingScreen() {
           colors={['transparent', `${COLOR.bg}ee`, COLOR.bg]}
           style={styles.featuredGradient}>
           <View style={styles.featuredBadge}>
-            <Text style={styles.featuredBadgeText}>🔥 TRENDING NOW</Text>
+            <Feather name="trending-up" size={moderateScale(11)} color={COLOR.primary1} />
+            <Text style={styles.featuredBadgeText}>TRENDING NOW</Text>
           </View>
           <Text style={styles.featuredTitle}>{featured.title}</Text>
           <Text style={styles.featuredOverview} numberOfLines={2}>
@@ -210,6 +212,7 @@ const styles = StyleSheet.create({
   featuredBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: scale(4),
   },
   featuredBadgeText: {
     fontSize: FONT_SIZE.xs,

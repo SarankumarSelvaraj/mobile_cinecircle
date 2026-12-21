@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -17,26 +17,27 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {AuthStackParamList} from '../../navigations/navigationParamsList';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {useAppDispatch, useToast} from '../../hooks';
-import {useLoginMutation} from '../../redux/services/authService';
-import {setCredentials} from '../../redux/slices/authSlice';
-import {Button} from '../../components/common/Button';
+import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AuthStackParamList } from '../../navigations/navigationParamsList';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { useAppDispatch, useToast } from '../../hooks';
+import { useLoginMutation } from '../../redux/services/authService';
+import { setCredentials } from '../../redux/slices/authSlice';
+import { Button } from '../../components/common/Button';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
-export function LoginScreen({navigation}: Props) {
+export function LoginScreen({ navigation }: Props) {
   const dispatch = useAppDispatch();
-  const {showError} = useToast();
-  const [login, {isLoading}] = useLoginMutation();
+  const { showError } = useToast();
+  const [login, { isLoading }] = useLoginMutation();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState<{email?: string; password?: string}>({});
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
   const validate = (): boolean => {
     const next: typeof errors = {};
@@ -51,7 +52,7 @@ export function LoginScreen({navigation}: Props) {
   const handleLogin = async () => {
     if (!validate()) return;
     try {
-      const result = await login({email: email.trim(), password}).unwrap();
+      const result = await login({ email: email.trim(), password }).unwrap();
       dispatch(
         setCredentials({
           user: result.data.user,
@@ -67,7 +68,9 @@ export function LoginScreen({navigation}: Props) {
 
   const render_brand = () => (
     <View style={styles.brand}>
-      <Text style={styles.brandMark}>🎬</Text>
+      <View style={styles.brandIcon}>
+        <Feather name="film" size={moderateScale(18)} color={COLOR.primary1} />
+      </View>
       <Text style={styles.brandName}>
         cine<Text style={styles.brandAccent}>circle</Text>
       </Text>
@@ -92,7 +95,7 @@ export function LoginScreen({navigation}: Props) {
           value={email}
           onChangeText={v => {
             setEmail(v);
-            if (errors.email) setErrors(e => ({...e, email: undefined}));
+            if (errors.email) setErrors(e => ({ ...e, email: undefined }));
           }}
           style={[styles.input, errors.email && styles.inputError]}
           placeholder="you@example.com"
@@ -114,7 +117,7 @@ export function LoginScreen({navigation}: Props) {
             value={password}
             onChangeText={v => {
               setPassword(v);
-              if (errors.password) setErrors(e => ({...e, password: undefined}));
+              if (errors.password) setErrors(e => ({ ...e, password: undefined }));
             }}
             style={[styles.input, styles.passwordInput, errors.password && styles.inputError]}
             placeholder="Your password"
@@ -128,8 +131,12 @@ export function LoginScreen({navigation}: Props) {
           <TouchableOpacity
             onPress={() => setShowPassword(v => !v)}
             style={styles.eyeButton}
-            hitSlop={{top: 8, right: 8, bottom: 8, left: 8}}>
-            <Text style={styles.eyeIcon}>{showPassword ? '🙈' : '👁'}</Text>
+            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+            <Feather
+              name={showPassword ? 'eye-off' : 'eye'}
+              size={moderateScale(16)}
+              color={COLOR.textMuted}
+            />
           </TouchableOpacity>
         </View>
         {errors.password && (
@@ -189,8 +196,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: scale(8),
   },
-  brandMark: {
-    fontSize: moderateScale(24),
+  brandIcon: {
+    width: scale(34),
+    height: scale(34),
+    borderRadius: scale(10),
+    backgroundColor: COLOR.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   brandName: {
     fontSize: moderateScale(22),
@@ -258,9 +270,6 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     justifyContent: 'center',
-  },
-  eyeIcon: {
-    fontSize: moderateScale(16),
   },
   errorText: {
     fontSize: FONT_SIZE.xs,

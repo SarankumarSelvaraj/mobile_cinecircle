@@ -9,7 +9,7 @@
 // For local development with Android emulator use 10.0.2.2; for iOS simulator use localhost.
 // 10.0.2.2 is the Android emulator's alias for the host machine's localhost.
 // If running on a physical device, replace with your machine's local IP (e.g. 192.168.x.x).
-export const API_BASE_URL = 'http://172.26.96.1:5000/api/v1';
+export const API_BASE_URL = 'http://10.0.2.2:5000/api/v1';
 
 export const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p';
 

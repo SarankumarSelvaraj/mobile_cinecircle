@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -16,14 +16,15 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {AuthStackParamList} from '../../navigations/navigationParamsList';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {useAppDispatch, useToast} from '../../hooks';
-import {useRegisterMutation} from '../../redux/services/authService';
-import {setCredentials} from '../../redux/slices/authSlice';
-import {Button} from '../../components/common/Button';
+import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AuthStackParamList } from '../../navigations/navigationParamsList';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { useAppDispatch, useToast } from '../../hooks';
+import { useRegisterMutation } from '../../redux/services/authService';
+import { setCredentials } from '../../redux/slices/authSlice';
+import { Button } from '../../components/common/Button';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
@@ -34,10 +35,10 @@ type FormErrors = {
   password?: string;
 };
 
-export function RegisterScreen({navigation}: Props) {
+export function RegisterScreen({ navigation }: Props) {
   const dispatch = useAppDispatch();
-  const {showError} = useToast();
-  const [register, {isLoading}] = useRegisterMutation();
+  const { showError } = useToast();
+  const [register, { isLoading }] = useRegisterMutation();
 
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
@@ -84,7 +85,9 @@ export function RegisterScreen({navigation}: Props) {
 
   const render_brand = () => (
     <View style={styles.brand}>
-      <Text style={styles.brandMark}>🎬</Text>
+      <View style={styles.brandIcon}>
+        <Feather name="film" size={moderateScale(18)} color={COLOR.primary1} />
+      </View>
       <Text style={styles.brandName}>
         cine<Text style={styles.brandAccent}>circle</Text>
       </Text>
@@ -140,10 +143,12 @@ export function RegisterScreen({navigation}: Props) {
           <TouchableOpacity
             onPress={options.onShowToggle}
             style={styles.eyeButton}
-            hitSlop={{top: 8, right: 8, bottom: 8, left: 8}}>
-            <Text style={styles.eyeIcon}>
-              {options.showToggle ? '🙈' : '👁'}
-            </Text>
+            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+            <Feather
+              name={options.showToggle ? 'eye-off' : 'eye'}
+              size={moderateScale(16)}
+              color={COLOR.textMuted}
+            />
           </TouchableOpacity>
         )}
       </View>
@@ -167,7 +172,7 @@ export function RegisterScreen({navigation}: Props) {
         <View style={styles.form}>
           {render_field('DISPLAY NAME', displayName, v => {
             setDisplayName(v);
-            if (errors.displayName) setErrors(e => ({...e, displayName: undefined}));
+            if (errors.displayName) setErrors(e => ({ ...e, displayName: undefined }));
           }, {
             placeholder: 'How should we call you?',
             error: errors.displayName,
@@ -175,7 +180,7 @@ export function RegisterScreen({navigation}: Props) {
 
           {render_field('USERNAME', username, v => {
             setUsername(v.toLowerCase().replace(/[^a-z0-9_]/g, ''));
-            if (errors.username) setErrors(e => ({...e, username: undefined}));
+            if (errors.username) setErrors(e => ({ ...e, username: undefined }));
           }, {
             placeholder: 'yourfilmname',
             prefix: '@',
@@ -184,7 +189,7 @@ export function RegisterScreen({navigation}: Props) {
 
           {render_field('EMAIL', email, v => {
             setEmail(v);
-            if (errors.email) setErrors(e => ({...e, email: undefined}));
+            if (errors.email) setErrors(e => ({ ...e, email: undefined }));
           }, {
             placeholder: 'you@example.com',
             keyboard: 'email-address',
@@ -193,7 +198,7 @@ export function RegisterScreen({navigation}: Props) {
 
           {render_field('PASSWORD', password, v => {
             setPassword(v);
-            if (errors.password) setErrors(e => ({...e, password: undefined}));
+            if (errors.password) setErrors(e => ({ ...e, password: undefined }));
           }, {
             placeholder: 'At least 8 characters',
             secure: true,
@@ -241,8 +246,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: scale(8),
   },
-  brandMark: {
-    fontSize: moderateScale(24),
+  brandIcon: {
+    width: scale(34),
+    height: scale(34),
+    borderRadius: scale(10),
+    backgroundColor: COLOR.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   brandName: {
     fontSize: moderateScale(22),
@@ -319,9 +329,6 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     justifyContent: 'center',
-  },
-  eyeIcon: {
-    fontSize: moderateScale(16),
   },
   errorText: {
     fontSize: FONT_SIZE.xs,

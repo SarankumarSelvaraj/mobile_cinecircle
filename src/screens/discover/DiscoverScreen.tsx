@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, {useState, useMemo} from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,26 +17,27 @@ import {
   RefreshControl,
   ListRenderItem,
 } from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
-import {IMovie} from '../../entities';
-import {MovieCard} from '../../components/movie/MovieCard';
-import {EmptyState} from '../../components/common/EmptyState';
-import {MovieCardSkeleton} from '../../components/common/SkeletonCard';
-import {useAppSelector, useAppDispatch, useDebounce, useToast} from '../../hooks';
+import { scale, moderateScale } from 'react-native-size-matters';
+import Feather from 'react-native-vector-icons/Feather';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { IMovie } from '../../entities';
+import { MovieCard } from '../../components/movie/MovieCard';
+import { EmptyState } from '../../components/common/EmptyState';
+import { MovieCardSkeleton } from '../../components/common/SkeletonCard';
+import { useAppSelector, useAppDispatch, useDebounce, useToast } from '../../hooks';
 import {
   useLazySearchMoviesQuery,
   useGetPopularMoviesQuery,
 } from '../../redux/services/moviesService';
-import {setWatchlistItem, removeWatchlistItem} from '../../redux/slices/appSlice';
-import {transformApiMovie} from '../../utils/helpers';
-import {movies as seedMovies, genres, languages} from '../../utils/storeData';
-import {GENRES, LANGUAGES} from '../../utils/constants';
+import { setWatchlistItem, removeWatchlistItem } from '../../redux/slices/appSlice';
+import { transformApiMovie } from '../../utils/helpers';
+import { movies as seedMovies, genres, languages } from '../../utils/storeData';
+import { GENRES, LANGUAGES } from '../../utils/constants';
 
 export function DiscoverScreen() {
   const dispatch = useAppDispatch();
-  const {showSuccess} = useToast();
+  const { showSuccess } = useToast();
 
   const watchlist = useAppSelector(state => state.app.watchlist);
 
@@ -45,7 +46,7 @@ export function DiscoverScreen() {
   const [languageFilter, setLanguageFilter] = useState('All languages');
   const debouncedQuery = useDebounce(query, 300);
 
-  const [searchMovies, {data: searchData, isLoading: searchLoading}] =
+  const [searchMovies, { data: searchData, isLoading: searchLoading }] =
     useLazySearchMoviesQuery();
 
   const {
@@ -100,14 +101,14 @@ export function DiscoverScreen() {
       dispatch(removeWatchlistItem(id));
       showSuccess('Removed from watchlist');
     } else {
-      dispatch(setWatchlistItem({id, status: 'want'}));
+      dispatch(setWatchlistItem({ id, status: 'want' }));
       showSuccess('Added to watchlist');
     }
   };
 
   const render_search = () => (
     <View style={styles.searchContainer}>
-      <Text style={styles.searchIcon}>🔍</Text>
+      <Feather name="search" size={moderateScale(15)} color={COLOR.textMuted} />
       <TextInput
         value={query}
         onChangeText={setQuery}
@@ -120,8 +121,8 @@ export function DiscoverScreen() {
       {query.length > 0 && (
         <TouchableOpacity
           onPress={() => setQuery('')}
-          hitSlop={{top: 8, right: 8, bottom: 8, left: 8}}>
-          <Text style={styles.clearIcon}>✕</Text>
+          hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+          <Feather name="x" size={moderateScale(15)} color={COLOR.textMuted} />
         </TouchableOpacity>
       )}
     </View>
@@ -294,18 +295,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: scale(12),
     gap: scale(8),
   },
-  searchIcon: {
-    fontSize: moderateScale(15),
-  },
   searchInput: {
     flex: 1,
     fontSize: FONT_SIZE.md,
     color: COLOR.text,
     paddingVertical: scale(12),
-  },
-  clearIcon: {
-    fontSize: moderateScale(14),
-    color: COLOR.textMuted,
   },
   filters: {
     gap: scale(8),
