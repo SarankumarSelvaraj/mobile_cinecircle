@@ -5,10 +5,10 @@
  * Copyright ©
  *************************************************/
 
-import {Platform} from 'react-native';
-import {IMovie} from '../entities';
-import {GENRE_NAMES, LANGUAGE_NAMES} from './constants';
-import {TMDB_IMAGE_BASE} from '../configs';
+import { Platform } from 'react-native';
+import { IMovie } from '../entities';
+import { GENRE_NAMES, LANGUAGE_NAMES } from './constants';
+import { TMDB_IMAGE_BASE } from '../configs';
 
 export function isIOS(): boolean {
   return Platform.OS === 'ios';
@@ -83,6 +83,7 @@ export function formatRelativeTime(date: string | Date): string {
 }
 
 export function transformApiMovie(apiMovie: any): IMovie {
+  // IMDb ID string ("tt0111161") or numeric TMDB id — use as-is for the movie id.
   const id = String(
     apiMovie.providerMovieId ?? apiMovie.imdbID ?? 'unknown',
   );
@@ -102,27 +103,32 @@ export function transformApiMovie(apiMovie: any): IMovie {
       ? Math.max(0, Math.min(5, rawRating / 2))
       : Math.max(0, Math.min(5, rawRating));
 
+  // OMDb language field is a comma-separated string e.g. "English, Hindi"
   const rawLanguage: string =
     apiMovie.language ??
     LANGUAGE_NAMES[apiMovie.originalLanguage ?? ''] ??
     'English';
   const language = rawLanguage.split(',')[0].trim();
 
+  // Full detail has genres as string[]; search-lite has none — default to empty.
   const genres: string[] = Array.isArray(apiMovie.genres)
     ? (apiMovie.genres as string[]).slice(0, 3)
     : ((apiMovie.genreIds ?? []) as number[])
-        .map((gid: number) => GENRE_NAMES[gid] ?? 'Cinema')
-        .slice(0, 3);
+      .map((gid: number) => GENRE_NAMES[gid] ?? 'Cinema')
+      .slice(0, 3);
 
   const director: string =
     typeof apiMovie.director === 'string'
       ? apiMovie.director
       : apiMovie.director?.name ?? 'Unknown';
 
+  // posterPath from OMDb is already a full https URL, not a TMDB path fragment.
+  const poster = apiMovie.posterPath ?? '';
+
   return {
     id,
     providerMovieId: id,
-    provider: (apiMovie.provider as 'OMDB' | 'TMDB') ?? 'TMDB',
+    provider: (apiMovie.provider as 'OMDB' | 'TMDB') ?? 'OMDB',
     title: apiMovie.title ?? 'Untitled',
     year:
       apiMovie.year ??
@@ -139,7 +145,7 @@ export function transformApiMovie(apiMovie: any): IMovie {
     runtimeDisplay: formatRuntime(apiMovie.runtime ?? null),
     director,
     overview: apiMovie.overview ?? 'No overview available.',
-    poster: apiMovie.posterPath ?? '',
+    poster,
     posterPath: apiMovie.posterPath ?? null,
     backdropPath: apiMovie.backdropPath ?? null,
     releaseDate: apiMovie.releaseDate,

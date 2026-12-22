@@ -41,7 +41,7 @@ export function TrendingScreen() {
   const { data, isLoading, error, refetch } = useGetTrendingMoviesQuery();
   const [refreshing, setRefreshing] = useState(false);
 
-  const trendingMovies: IMovie[] = data?.data
+  const trendingMovies: IMovie[] = data?.data && data.data.length > 0
     ? data.data.map(transformApiMovie)
     : seedMovies.slice(0, 8);
 

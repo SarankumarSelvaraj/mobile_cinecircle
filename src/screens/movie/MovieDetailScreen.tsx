@@ -61,8 +61,8 @@ export function MovieDetailScreen({ route, navigation }: Props) {
       ? providerMovieId
       : null;
 
-  // Numeric ID extracted from the IMDb string (e.g. "tt0111161" → 111161).
-  // The backend reviews table stores providerMovieId as a Number.
+  // Numeric form for endpoints that need an integer (watchlist, write-review).
+  // "tt0111161" → 111161
   const numericProviderMovieId = validImdbId
     ? parseInt(validImdbId.replace('tt', ''), 10)
     : null;
@@ -75,10 +75,10 @@ export function MovieDetailScreen({ route, navigation }: Props) {
   const movie: IMovie | null = seedMovie ??
     (movieData?.data ? transformApiMovie(movieData.data) : null);
 
-  // Fetch reviews using the numeric provider ID; skip for seed-only movies.
+  // Reviews are keyed by the raw IMDb ID string on this backend.
   const { data: reviewsData, isLoading: reviewsLoading } = useGetMovieReviewsQuery(
-    numericProviderMovieId !== null ? String(numericProviderMovieId) : '',
-    { skip: numericProviderMovieId === null },
+    validImdbId ?? '',
+    { skip: !validImdbId },
   );
 
   const movieReviews: IReview[] = reviews.filter(r => r.movieId === movieId)

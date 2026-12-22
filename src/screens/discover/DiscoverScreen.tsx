@@ -15,7 +15,6 @@ import {
   TouchableOpacity,
   ScrollView,
   RefreshControl,
-  ListRenderItem,
 } from 'react-native';
 import { scale, moderateScale } from 'react-native-size-matters';
 import Feather from 'react-native-vector-icons/Feather';
@@ -32,7 +31,7 @@ import {
 } from '../../redux/services/moviesService';
 import { setWatchlistItem, removeWatchlistItem } from '../../redux/slices/appSlice';
 import { transformApiMovie } from '../../utils/helpers';
-import { movies as seedMovies, genres, languages } from '../../utils/storeData';
+import { movies as seedMovies } from '../../utils/storeData';
 import { GENRES, LANGUAGES } from '../../utils/constants';
 
 export function DiscoverScreen() {
@@ -65,15 +64,29 @@ export function DiscoverScreen() {
 
   const remoteMovies = useMemo(() => {
     if (debouncedQuery.trim().length >= 2 && searchData?.data) {
-      return searchData.data.map(transformApiMovie);
+      // Search returns lite objects (title + year + posterPath only).
+      // If the API returned an empty array (e.g. OMDb rate-limited), return null
+      // so the caller falls back to seed data.
+      const results = searchData.data.map(transformApiMovie);
+      return results.length > 0 ? results : null;
     }
-    if (popularData?.data) {
+    if (popularData?.data && popularData.data.length > 0) {
       return popularData.data.map(transformApiMovie);
     }
+    // API returned empty (rate-limited, no results, or error) — signal fallback.
     return null;
   }, [debouncedQuery, searchData, popularData]);
 
   const displayMovies: IMovie[] = useMemo(() => {
+    const isSearching = debouncedQuery.trim().length >= 2;
+
+    if (isSearching) {
+      // During active search: show API results if any, otherwise empty
+      // (don't mix seed data into search results).
+      return remoteMovies ?? [];
+    }
+
+    // Browse mode: show API movies if available, fall back to seed data.
     const base = remoteMovies ?? seedMovies;
     return base.filter(movie => {
       const matchesGenre =
@@ -83,7 +96,7 @@ export function DiscoverScreen() {
         movie.language === languageFilter;
       return matchesGenre && matchesLang;
     });
-  }, [remoteMovies, genreFilter, languageFilter]);
+  }, [remoteMovies, genreFilter, languageFilter, debouncedQuery]);
 
   const isLoading =
     (debouncedQuery.trim().length >= 2 ? searchLoading : popularLoading) &&
@@ -184,7 +197,9 @@ export function DiscoverScreen() {
       <Text style={styles.pageSubtitle}>
         {isLoading
           ? 'Searching…'
-          : `${displayMovies.length} film${displayMovies.length !== 1 ? 's' : ''}`}
+          : debouncedQuery.trim().length >= 2
+            ? `${displayMovies.length} result${displayMovies.length !== 1 ? 's' : ''} for "${debouncedQuery.trim()}"`
+            : `${displayMovies.length} film${displayMovies.length !== 1 ? 's' : ''}`}
       </Text>
     </View>
   );
@@ -200,11 +215,16 @@ export function DiscoverScreen() {
   const render_grid = () => {
     if (isLoading) return render_skeleton();
     if (!displayMovies.length) {
+      const isSearching = debouncedQuery.trim().length >= 2;
       return (
         <EmptyState
           icon="🎬"
-          title="No films found"
-          text="Try a different title or loosen the filters."
+          title={isSearching ? 'No results found' : 'No films found'}
+          text={
+            isSearching
+              ? `Nothing matched "${debouncedQuery.trim()}". Try a different title.`
+              : 'Try a different title or loosen the filters.'
+          }
         />
       );
     }

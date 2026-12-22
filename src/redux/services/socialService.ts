@@ -84,12 +84,16 @@ export interface UpdateProfilePayload {
 export const socialService = apiClient.injectEndpoints({
   endpoints: builder => ({
     // Feed
+    // Backend: app.use("/api/v1/feed", routerPosts)
+    // Route inside router: GET "/feed/following"
+    // Full URL: /api/v1/feed/feed/following
+    // RTK Query path (relative to API_BASE_URL /api/v1): /feed/feed/following
     getFollowingFeed: builder.query<PaginatedResponse<IPost>, FeedParams>({
       query: ({ limit = 20, cursor } = {}) => {
-        const params = new URLSearchParams();
-        params.set('limit', String(limit));
-        if (cursor) params.set('cursor', cursor);
-        return `/feed/following?${params}`;
+        // URLSearchParams is not available in Hermes — build query string manually.
+        let qs = `limit=${limit}`;
+        if (cursor) qs += `&cursor=${encodeURIComponent(cursor)}`;
+        return `/feed/feed/following?${qs}`;
       },
       providesTags: ['Feed'],
     }),

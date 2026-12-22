@@ -7,40 +7,61 @@
 
 import { apiClient } from './apiClient';
 
-export interface ApiMovie {
-  // OMDb backend returns IMDb IDs like "tt0111161" (string)
-  providerMovieId: string;
+// ─── Shape returned by GET /movies/search (lite, search-only fields) ─────────
+// The OMDb backend normalizeSearchItem returns only these fields.
+export interface ApiMovieSearchItem {
+  provider: 'OMDB';
+  providerMovieId: string;   // IMDb ID string e.g. "tt0111161"
   title: string;
   year?: number | null;
-  releaseDate?: string;
-  originalLanguage?: string;
-  language?: string;
-  genres?: string[];
-  genreIds?: number[];
-  providerRating?: number | null;
-  imdbRating?: number | null;
-  imdbVotes?: string | null;
-  providerVoteCount?: number;
-  overview?: string;
   posterPath?: string | null;
-  backdropPath?: string | null;
-  runtime?: number | null;
-  director?: string | { name?: string } | null;
-  rated?: string | null;
-  released?: string | null;
-  cast?: string[];
-  writers?: string[];
-  awards?: string | null;
-  country?: string | null;
-  ratings?: Array<{ Source: string; Value: string }>;
   type?: string;
   source?: { name: string; url: string };
+}
+
+// ─── Full detail shape returned by GET /movies/provider/:imdbId ──────────────
+// The OMDb backend normalizeDetail returns all these fields.
+export interface ApiMovie {
+  provider: 'OMDB';
+  providerMovieId: string;   // IMDb ID string e.g. "tt0111161"
+  title: string;
+  year?: number | null;
+  rated?: string | null;
+  released?: string | null;
+  runtime?: number | null;
+  genres?: string[];
+  director?: string | null;
+  writers?: string[];
+  cast?: string[];
+  overview?: string;
+  language?: string;
+  country?: string | null;
+  awards?: string | null;
+  posterPath?: string | null;
+  backdropPath?: string | null;
+  ratings?: Array<{ Source: string; Value: string }>;
+  imdbRating?: number | null;
+  imdbVotes?: string | null;
+  type?: string;
+  source?: { name: string; url: string };
+  // Fields not in OMDb detail but kept for compat with helpers.ts
+  originalLanguage?: string;
+  genreIds?: number[];
+  providerRating?: number | null;
+  providerVoteCount?: number;
+  releaseDate?: string;
 }
 
 export interface MoviesListResponse {
   success: boolean;
   data: ApiMovie[];
   meta?: { hasMore: boolean; nextCursor?: string };
+}
+
+export interface SearchListResponse {
+  success: boolean;
+  data: ApiMovieSearchItem[];
+  meta?: { page: number; totalResults: number; totalPages: number; hasMore: boolean };
 }
 
 export interface MovieDetailResponse {
@@ -56,7 +77,9 @@ export interface MovieReviewsResponse {
 
 export const moviesService = apiClient.injectEndpoints({
   endpoints: builder => ({
-    searchMovies: builder.query<MoviesListResponse, string>({
+    // Returns lite search items — providerMovieId + title + year + posterPath only.
+    // Use getMovieByProviderId to fetch full detail for a specific result.
+    searchMovies: builder.query<SearchListResponse, string>({
       query: q => `/movies/search?q=${encodeURIComponent(q)}`,
       providesTags: ['Movie'],
     }),
@@ -71,7 +94,7 @@ export const moviesService = apiClient.injectEndpoints({
       providesTags: ['Movie'],
     }),
 
-    // IMDb ID string e.g. "tt0111161"
+    // Fetch full movie detail by IMDb ID string e.g. "tt0111161"
     getMovieByProviderId: builder.query<MovieDetailResponse, string>({
       query: imdbId => `/movies/provider/${imdbId}`,
       providesTags: (_result, _error, imdbId) => [
@@ -79,6 +102,8 @@ export const moviesService = apiClient.injectEndpoints({
       ],
     }),
 
+    // providerMovieId is the raw IMDb ID string ("tt0111161") — backend
+    // GET /reviews/movie/:providerMovieId accepts any string.
     getMovieReviews: builder.query<MovieReviewsResponse, string>({
       query: providerMovieId => `/reviews/movie/${providerMovieId}`,
       providesTags: (_result, _error, providerMovieId) => [

@@ -25,6 +25,7 @@ import { Avatar } from '../common/Avatar';
 import { useAppSelector, useAppDispatch, useToast } from '../../hooks';
 import { updatePost, removePost } from '../../redux/slices/appSlice';
 import { MainStackParamList } from '../../navigations/navigationParamsList';
+import { formatRelativeTime } from '../../utils/helpers';
 
 type PostCardProps = {
   post: IPost;
@@ -50,8 +51,18 @@ export function PostCard({
   const [editText, setEditText] = useState(post.text);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const isOwner = post.handle === profile.handle;
-  const initials = post.avatar || post.user.slice(0, 2).toUpperCase();
+  // Live API returns author object; seed data uses flat fields — support both.
+  const displayName = post.author?.displayName || post.user || '';
+  const username = post.author?.username || post.handle || '';
+  const avatarUrl = post.author?.avatarUrl || '';
+  // createdAt from the API is an ISO timestamp; seed data pre-formats it as "18 min ago"
+  const timeLabel = post.time || (post.createdAt ? formatRelativeTime(post.createdAt) : '');
+  const initials = avatarUrl
+    ? ''
+    : (post.avatar || displayName.slice(0, 2)).toUpperCase();
+  const isOwner =
+    username === profile.handle ||
+    username === authUser?.username;
 
   const handleLike = () => {
     if (onLike) onLike();
@@ -81,12 +92,12 @@ export function PostCard({
   const render_header = () => (
     <View style={styles.header}>
       <TouchableOpacity
-        onPress={() => navigation.navigate('UserProfile', { username: post.handle })}
+        onPress={() => navigation.navigate('UserProfile', { username })}
         style={styles.authorRow}>
-        <Avatar initials={initials} hue={post.handle.length % 6} size={32} />
+        <Avatar initials={initials} hue={username.length % 6} size={32} />
         <View>
-          <Text style={styles.authorName}>{post.user}</Text>
-          <Text style={styles.authorHandle}>@{post.handle} · {post.time}</Text>
+          <Text style={styles.authorName}>{displayName}</Text>
+          <Text style={styles.authorHandle}>@{username}{timeLabel ? ` · ${timeLabel}` : ''}</Text>
         </View>
       </TouchableOpacity>
       {isOwner && (
