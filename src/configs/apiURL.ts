@@ -9,7 +9,11 @@
 // For local development with Android emulator use 10.0.2.2; for iOS simulator use localhost.
 // 10.0.2.2 is the Android emulator's alias for the host machine's localhost.
 // If running on a physical device, replace with your machine's local IP (e.g. 192.168.x.x).
-export const API_BASE_URL = 'http://10.0.2.2:5000/api/v1';
+
+// export const API_BASE_URL = 'http://10.0.2.2:5000/api/v1';  // Android emulator
+// export const API_BASE_URL = 'http://localhost:5000/api/v1';   // iOS simulator
+export const API_BASE_URL = 'http://172.16.14.169:5000/api/v1'; // Physical device (Wi-Fi IP)
+
 
 export const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p';
 
@@ -76,5 +80,9 @@ export const END_POINT = {
   },
   feed: {
     following: `${API_BASE_URL}/feed/following`,
+  },
+  ai: {
+    chat: `${API_BASE_URL}/ai/chat`,
+    history: `${API_BASE_URL}/ai/history`,
   },
 } as const;

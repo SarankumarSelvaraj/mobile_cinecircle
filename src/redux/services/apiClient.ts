@@ -5,13 +5,13 @@
  * Copyright ©
  *************************************************/
 
-import {createApi, fetchBaseQuery} from '@reduxjs/toolkit/query/react';
-import type {RootState} from '../store';
-import {API_BASE_URL} from '../../configs';
+import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import type { RootState } from '../store';
+import { API_BASE_URL } from '../../configs';
 
 const baseQuery = fetchBaseQuery({
   baseUrl: API_BASE_URL,
-  prepareHeaders: (headers, {getState}) => {
+  prepareHeaders: (headers, { getState }) => {
     const token = (getState() as RootState).auth.accessToken;
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
@@ -34,6 +34,7 @@ export const apiClient = createApi({
     'Follow',
     'Feed',
     'Notification',
+    'AiHistory',
   ],
   endpoints: () => ({}),
 });

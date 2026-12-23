@@ -266,6 +266,22 @@ export function MovieDetailScreen({ route, navigation }: Props) {
         variant="outline"
         style={styles.actionButton}
       />
+      <Button
+        title="✦ Ask AI"
+        onPress={() =>
+          navigation.navigate('AiChat', {
+            movieContext: {
+              title: movie.title,
+              year: movie.year,
+              genres: movie.genres,
+              director: movie.director,
+              overview: movie.overview,
+            },
+          })
+        }
+        variant="outline"
+        style={styles.actionButton}
+      />
     </View>
   );
 

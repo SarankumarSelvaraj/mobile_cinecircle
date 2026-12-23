@@ -37,7 +37,7 @@
 24-->[androidx.core:core:1.9.0] C:\Users\sarankumar.selvaraj\.gradle\caches\transforms-3\13659b94c66de92d98d7f8af61234b95\transformed\core-1.9.0\AndroidManifest.xml:26:22-94
 25
 26    <application
-26-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:5:5-24:19
+26-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:5:5-25:19
 27        android:name="com.cinecircle.MainApplication"
 27-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:6:7-38
 28        android:allowBackup="false"
@@ -53,32 +53,32 @@
 34        android:roundIcon="@mipmap/ic_launcher_round"
 34-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:9:7-52
 35        android:theme="@style/AppTheme"
-35-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:11:7-38
+35-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:12:7-38
 36        android:usesCleartextTraffic="true" >
-36-->C:\mobile_cinecircle\android\app\src\debug\AndroidManifest.xml:6:9-44
+36-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:11:7-42
 37        <activity
-37-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:12:7-23:18
+37-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:13:7-24:18
 38            android:name="com.cinecircle.MainActivity"
-38-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:13:9-37
+38-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:14:9-37
 39            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-39-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:15:9-118
+39-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:16:9-118
 40            android:exported="true"
-40-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:18:9-32
+40-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:19:9-32
 41            android:label="@string/app_name"
-41-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:14:9-41
+41-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:15:9-41
 42            android:launchMode="singleTask"
-42-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:16:9-40
+42-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:17:9-40
 43            android:windowSoftInputMode="adjustResize" >
-43-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:17:9-51
+43-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:18:9-51
 44            <intent-filter>
-44-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:19:9-22:25
+44-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:20:9-23:25
 45                <action android:name="android.intent.action.MAIN" />
-45-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:20:13-65
-45-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:20:21-62
+45-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:21:13-65
+45-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:21:21-62
 46
 47                <category android:name="android.intent.category.LAUNCHER" />
-47-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:21:13-73
-47-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:21:23-70
+47-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:22:13-73
+47-->C:\mobile_cinecircle\android\app\src\main\AndroidManifest.xml:22:23-70
 48            </intent-filter>
 49        </activity>
 50        <activity
