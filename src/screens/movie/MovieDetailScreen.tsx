@@ -75,34 +75,49 @@ export function MovieDetailScreen({ route, navigation }: Props) {
   const movie: IMovie | null = seedMovie ??
     (movieData?.data ? transformApiMovie(movieData.data) : null);
 
-  // Reviews are keyed by the raw IMDb ID string on this backend.
+  // Reviews are keyed by numeric providerMovieId on the backend (same value used when creating).
+  const reviewQueryId = numericProviderMovieId ? String(numericProviderMovieId) : '';
   const { data: reviewsData, isLoading: reviewsLoading } = useGetMovieReviewsQuery(
-    validImdbId ?? '',
-    { skip: !validImdbId },
+    reviewQueryId,
+    { skip: !reviewQueryId },
   );
 
-  const movieReviews: IReview[] = reviews.filter(r => r.movieId === movieId)
-    .concat(
-      (reviewsData?.data ?? seedReviews.filter(r => r.movieId === movieId))
-        .filter((r: any) => !reviews.some(lr => lr._id === r._id))
-        .map((r: any) => ({
-          _id: String(r._id ?? r.id),
-          id: String(r._id ?? r.id),
-          userId: r.userId,
-          movieId,
-          providerMovieId: r.providerMovieId ?? 0,
-          rating: r.rating,
-          title: r.title ?? '',
-          body: r.body,
-          containsSpoilers: r.containsSpoilers,
-          spoiler: r.containsSpoilers,
-          createdAt: r.createdAt ?? '',
-          updatedAt: r.updatedAt ?? '',
-          user: (r.userId as any)?.displayName ?? r.user ?? '',
-          handle: (r.userId as any)?.username ?? r.handle ?? '',
-          avatar: (r.userId as any)?.avatarUrl ?? '',
-        })),
-    );
+  // Reviews from the API are already filtered for this movie — use them directly.
+  // Also prepend any review the user just wrote in this session (held in Redux)
+  // so it appears immediately without waiting for a refetch.
+  const localReviews: IReview[] = reviews
+    .filter(r => r.movieId === movieId)
+    .map(r => ({
+      ...r,
+      user: (r.userId as any)?.displayName ?? r.user ?? '',
+      handle: (r.userId as any)?.username ?? r.handle ?? '',
+      avatar: (r.userId as any)?.avatarUrl ?? r.avatar ?? '',
+    }));
+
+  const apiReviews: IReview[] = (reviewsData?.data ?? []).map((r: any) => ({
+    _id: String(r._id ?? r.id),
+    id: String(r._id ?? r.id),
+    userId: r.userId,
+    movieId,
+    providerMovieId: r.providerMovieId ?? 0,
+    rating: r.rating,
+    title: r.title ?? '',
+    body: r.body,
+    containsSpoilers: r.containsSpoilers ?? false,
+    spoiler: r.containsSpoilers ?? false,
+    createdAt: r.createdAt ?? '',
+    updatedAt: r.updatedAt ?? '',
+    user: (r.userId as any)?.displayName ?? r.user ?? 'Anonymous',
+    handle: (r.userId as any)?.username ?? r.handle ?? '',
+    avatar: (r.userId as any)?.avatarUrl ?? r.avatar ?? '',
+  }));
+
+  // De-duplicate: local session reviews take precedence; skip API entries with the same _id.
+  const localIds = new Set(localReviews.map(r => r._id));
+  const movieReviews: IReview[] = [
+    ...localReviews,
+    ...apiReviews.filter(r => !localIds.has(r._id)),
+  ];
 
   const watchlistStatus = movie ? watchlist[movie.id] : undefined;
   const watchlistIds = useAppSelector(state => state.app.watchlistIds);
@@ -298,24 +313,32 @@ export function MovieDetailScreen({ route, navigation }: Props) {
   const render_review = (review: IReview) => {
     const isSpoiler = review.spoiler || review.containsSpoilers;
     const isVisible = spoilerVisible[review.id];
+    const isUrl = review.avatar?.startsWith('http');
+    const initials = review.user
+      ? review.user.split(' ').map((w: string) => w[0] ?? '').join('').slice(0, 2).toUpperCase()
+      : review.handle.slice(0, 2).toUpperCase();
+    const timeLabel = review.createdAt ? formatRelativeTime(review.createdAt) : '';
 
     return (
       <View key={review.id} style={styles.reviewCard}>
         <View style={styles.reviewHeader}>
           <Avatar
-            initials={review.avatar || review.user.slice(0, 2)}
+            initials={initials}
+            imageUrl={isUrl ? review.avatar : undefined}
             hue={review.handle.length % 6}
             size={28}
           />
           <View style={styles.reviewMeta}>
-            <Text style={styles.reviewUser}>{review.user}</Text>
-            <Text style={styles.reviewHandle}>@{review.handle}</Text>
+            <Text style={styles.reviewUser}>{review.user || review.handle}</Text>
+            <Text style={styles.reviewHandle}>
+              @{review.handle}{timeLabel ? `  ·  ${timeLabel}` : ''}
+            </Text>
           </View>
           <RatingDisplay value={review.rating} small />
         </View>
-        {review.title && (
+        {review.title ? (
           <Text style={styles.reviewTitle}>{review.title}</Text>
-        )}
+        ) : null}
         {isSpoiler && !isVisible ? (
           <TouchableOpacity
             onPress={() =>
