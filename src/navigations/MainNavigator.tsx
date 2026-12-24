@@ -8,9 +8,11 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { scale, moderateScale } from 'react-native-size-matters';
 import Feather from 'react-native-vector-icons/Feather';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { MainStackParamList, MainTabParamList } from './navigationParamsList';
 import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../configs';
 import { FeedScreen } from '../screens/feed/FeedScreen';
@@ -24,6 +26,7 @@ import { PostDetailScreen } from '../screens/feed/PostDetailScreen';
 import { UserProfileScreen } from '../screens/profile/UserProfileScreen';
 import { EditProfileScreen } from '../screens/profile/EditProfileScreen';
 import { TrendingScreen } from '../screens/discover/TrendingScreen';
+import { AiChatScreen } from '../screens/ai/AiChatScreen';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<MainStackParamList>();
@@ -47,59 +50,74 @@ function TabIcon({ label, focused, iconName }: TabIconProps) {
 }
 
 function BottomTabs() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<MainStackParamList>>();
+
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle: styles.tabBar,
-        tabBarShowLabel: false,
-      }}>
-      <Tab.Screen
-        name="FeedTab"
-        component={FeedScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon label="Feed" focused={focused} iconName="home" />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="DiscoverTab"
-        component={DiscoverScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon label="Discover" focused={focused} iconName="search" />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="WatchlistTab"
-        component={WatchlistScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon label="Watchlist" focused={focused} iconName="bookmark" />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="CommunityTab"
-        component={CommunityScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon label="Community" focused={focused} iconName="users" />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="ProfileTab"
-        component={ProfileScreen}
-        options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon label="Profile" focused={focused} iconName="user" />
-          ),
-        }}
-      />
-    </Tab.Navigator>
+    <View style={{ flex: 1 }}>
+      <Tab.Navigator
+        screenOptions={{
+          headerShown: false,
+          tabBarStyle: styles.tabBar,
+          tabBarShowLabel: false,
+        }}>
+        <Tab.Screen
+          name="FeedTab"
+          component={FeedScreen}
+          options={{
+            tabBarIcon: ({ focused }) => (
+              <TabIcon label="Feed" focused={focused} iconName="home" />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="DiscoverTab"
+          component={DiscoverScreen}
+          options={{
+            tabBarIcon: ({ focused }) => (
+              <TabIcon label="Discover" focused={focused} iconName="search" />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="WatchlistTab"
+          component={WatchlistScreen}
+          options={{
+            tabBarIcon: ({ focused }) => (
+              <TabIcon label="Watchlist" focused={focused} iconName="bookmark" />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="CommunityTab"
+          component={CommunityScreen}
+          options={{
+            tabBarIcon: ({ focused }) => (
+              <TabIcon label="Community" focused={focused} iconName="users" />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="ProfileTab"
+          component={ProfileScreen}
+          options={{
+            tabBarIcon: ({ focused }) => (
+              <TabIcon label="Profile" focused={focused} iconName="user" />
+            ),
+          }}
+        />
+      </Tab.Navigator>
+
+      {/* Floating AI button — above the tab bar */}
+      <TouchableOpacity
+        style={styles.aiFab}
+        onPress={() => navigation.navigate('AiChat', {})}
+        activeOpacity={0.85}
+        accessibilityLabel="Open CineCircle AI"
+        accessibilityRole="button">
+        <Text style={styles.aiFabIcon}>✦</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -150,6 +168,11 @@ export function MainApp() {
         component={TrendingScreen}
         options={{ headerTitle: 'Trending' }}
       />
+      <Stack.Screen
+        name="AiChat"
+        component={AiChatScreen}
+        options={{ headerShown: false }}
+      />
     </Stack.Navigator>
   );
 }
@@ -183,5 +206,27 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.lg,
     fontWeight: FONT_WEIGHT.semiBold,
     color: COLOR.text,
+  },
+  aiFab: {
+    position: 'absolute',
+    right: scale(20),
+    bottom: scale(72),
+    width: scale(50),
+    height: scale(50),
+    borderRadius: scale(25),
+    backgroundColor: COLOR.primary1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: COLOR.primary1,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 8,
+    zIndex: 100,
+  },
+  aiFabIcon: {
+    fontSize: moderateScale(20),
+    color: COLOR.bg,
+    fontWeight: FONT_WEIGHT.bold,
   },
 });

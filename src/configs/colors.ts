@@ -10,23 +10,25 @@ export const COLOR = {
   white: '#FFFFFF',
   black: '#000000',
 
-  // Primary accent — electric violet
-  primary1: '#a78bfa',
-  primary2: '#8b5cf6',
+  // Primary accent — green (matches web --accent / --accent-bright)
+  primary1: '#00d950',
+  primary2: '#20e767',
 
-  // Background layers
-  bg: '#101014',
-  surface: '#191920',
-  surfaceRaised: '#22222b',
-  border: '#30303a',
+  // Background layers (matches web --bg / --surface / --surface-2 / --surface-3)
+  bg: '#12171b',
+  surface: '#191f23',
+  surfaceRaised: '#20282d',
+  surfaceHigh: '#2a343a',
+  border: '#2b353a',
 
-  // Text
-  text: '#f5f5f7',
-  textMuted: '#a3a3ad',
+  // Text (matches web --text / --muted / --dim)
+  text: '#f3f5f3',
+  textMuted: '#a7b0b3',
+  textDim: '#778287',
 
   // Grey scale
   grey50: '#fafafa',
-  grey100: '#f5f5f7',
+  grey100: '#f3f5f3',
   grey200: '#e5e5ea',
   grey300: '#d1d1d6',
   grey400: '#c7c7cc',
@@ -37,14 +39,14 @@ export const COLOR = {
   grey900: '#3a3a3c',
 
   // Status
-  error100: '#f87171',
-  error200: '#ef4444',
-  success100: '#4ade80',
-  success200: '#22c55e',
-  warning100: '#fbbf24',
-  warning200: '#f59e0b',
+  error100: '#ffd1ce',
+  error200: '#e98d8a',
+  success100: '#70f593',
+  success200: '#00d950',
+  warning100: '#f0c56a',
+  warning200: '#d4a444',
 
-  // Secondary palette (movie poster accents)
+  // Secondary palette (movie poster accents — kept from original)
   secondary1: '#729576',
   secondary2: '#d4a25b',
   secondary3: '#5986a6',
@@ -59,15 +61,18 @@ export const COLOR = {
   accent2: '#425b62',
 
   // Semantic
-  online: '#4ade80',
-  offline: '#8e8e93',
+  online: '#00d950',
+  offline: '#778287',
 
-  // Rating star gold
-  star: '#fbbf24',
+  // Rating star warm gold (matches web --warm)
+  star: '#f0c56a',
 
   // Tab bar
-  tabActive: '#a78bfa',
-  tabInactive: '#636366',
+  tabActive: '#00d950',
+  tabInactive: '#778287',
+
+  // Accent bright (for hover / links — matches web --accent-bright)
+  accentBright: '#70f593',
 } as const;
 
 export type ColorKey = keyof typeof COLOR;

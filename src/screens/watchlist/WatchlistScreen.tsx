@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
 import { IMovie, IWatchlistItem } from '../../entities';
 import { MovieCard } from '../../components/movie/MovieCard';
+import { MovieCardSkeleton } from '../../components/common/SkeletonCard';
 import { EmptyState } from '../../components/common/EmptyState';
 import { useAppSelector, useAppDispatch, useToast } from '../../hooks';
 import { setWatchlistItem, removeWatchlistItem, setWatchlist, setWatchlistIds } from '../../redux/slices/appSlice';
@@ -30,9 +31,101 @@ import {
   useUpdateWatchlistItemMutation,
   useRemoveFromWatchlistMutation,
 } from '../../redux/services/socialService';
+import { useGetMovieByProviderIdQuery } from '../../redux/services/moviesService';
 import { transformApiMovie } from '../../utils/helpers';
 
 type TabType = 'want' | 'watched';
+
+// Normalize a numeric providerMovieId (111161) to IMDb format ("tt0111161").
+function toImdbId(providerMovieId: number | string): string {
+  const s = String(providerMovieId);
+  if (s.startsWith('tt')) return s;
+  return `tt${s.padStart(7, '0')}`;
+}
+
+// ─── Per-item row component ───────────────────────────────────────────────────
+// Fetches its own movie data so the card shows real title/poster, not a stub.
+type WatchlistItemRowProps = {
+  item: IWatchlistItem;
+  tab: TabType;
+  onMarkWatched: (item: IWatchlistItem) => void;
+  onMoveToWant: (item: IWatchlistItem) => void;
+  onRemove: (item: IWatchlistItem) => void;
+};
+
+function WatchlistItemRow({
+  item,
+  tab,
+  onMarkWatched,
+  onMoveToWant,
+  onRemove,
+}: WatchlistItemRowProps) {
+  const imdbId = toImdbId(item.providerMovieId);
+
+  // If the backend already populated item.movie, skip the extra fetch.
+  const { data: movieData, isLoading } = useGetMovieByProviderIdQuery(imdbId, {
+    skip: !!item.movie,
+  });
+
+  if (isLoading) {
+    return (
+      <View style={styles.movieItem}>
+        <MovieCardSkeleton />
+      </View>
+    );
+  }
+
+  let movie: IMovie;
+  if (item.movie) {
+    const base = transformApiMovie(item.movie);
+    movie = { ...base, id: imdbId, providerMovieId: imdbId };
+  } else if (movieData?.data) {
+    const base = transformApiMovie(movieData.data);
+    movie = { ...base, id: imdbId, providerMovieId: imdbId };
+  } else {
+    // Fetch finished but returned nothing — show a minimal fallback card.
+    movie = transformApiMovie({
+      providerMovieId: imdbId,
+      provider: 'OMDB',
+      title: 'Unknown',
+      posterPath: null,
+      backdropPath: null,
+      genres: [],
+      imdbRating: null,
+      overview: '',
+    });
+  }
+
+  return (
+    <View style={styles.movieItem}>
+      <MovieCard
+        movie={movie}
+        watchlistStatus={item.status === 'WATCHED' ? 'watched' : 'want'}
+      />
+      <View style={styles.movieActions}>
+        {tab === 'want' ? (
+          <TouchableOpacity
+            onPress={() => onMarkWatched(item)}
+            style={styles.movieAction}>
+            <Text style={styles.movieActionText}>✓ Mark watched</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            onPress={() => onMoveToWant(item)}
+            style={styles.movieAction}>
+            <Text style={styles.movieActionText}>+ Watch again</Text>
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity
+          onPress={() => onRemove(item)}
+          style={styles.removeButton}
+          hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+          <Text style={styles.removeIcon}>✕</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
 
 export function WatchlistScreen() {
   const dispatch = useAppDispatch();
@@ -55,9 +148,10 @@ export function WatchlistScreen() {
     const statusMap: Record<string, 'want' | 'watched'> = {};
     const idMap: Record<string, string> = {};
     watchlistData.data.forEach((item: IWatchlistItem) => {
-      const movieId = String(item.providerMovieId);
-      statusMap[movieId] = item.status === 'WATCHED' ? 'watched' : 'want';
-      idMap[movieId] = item._id;
+      // Normalize to "tt" prefixed form so keys match MovieDetailScreen.
+      const imdbId = `tt${String(item.providerMovieId).replace(/^tt/, '').padStart(7, '0')}`;
+      statusMap[imdbId] = item.status === 'WATCHED' ? 'watched' : 'want';
+      idMap[imdbId] = item._id;
     });
     dispatch(setWatchlist(statusMap));
     dispatch(setWatchlistIds(idMap));
@@ -76,17 +170,14 @@ export function WatchlistScreen() {
   const wantCount = wantItems.length;
   const watchedCount = watchedItems.length;
 
-  const getMovie = (item: IWatchlistItem): IMovie | null => {
-    if (item.movie) return transformApiMovie(item.movie);
-    return null;
-  };
 
   const handleMarkWatched = async (item: IWatchlistItem) => {
-    const itemId = watchlistIds[String(item.providerMovieId)];
-    if (!itemId) return;
+    const imdbId = toImdbId(item.providerMovieId);
+    // itemId may come from Redux (synced on load) or directly from the item itself.
+    const itemId = watchlistIds[imdbId] ?? item._id;
     try {
       await updateWatchlistItem({ itemId, status: 'WATCHED' }).unwrap();
-      dispatch(setWatchlistItem({ id: String(item.providerMovieId), status: 'watched' }));
+      dispatch(setWatchlistItem({ id: imdbId, status: 'watched' }));
       showSuccess('Marked as watched');
       refetch();
     } catch (err: any) {
@@ -95,11 +186,11 @@ export function WatchlistScreen() {
   };
 
   const handleMoveToWant = async (item: IWatchlistItem) => {
-    const itemId = watchlistIds[String(item.providerMovieId)];
-    if (!itemId) return;
+    const imdbId = toImdbId(item.providerMovieId);
+    const itemId = watchlistIds[imdbId] ?? item._id;
     try {
       await updateWatchlistItem({ itemId, status: 'WANT_TO_WATCH' }).unwrap();
-      dispatch(setWatchlistItem({ id: String(item.providerMovieId), status: 'want' }));
+      dispatch(setWatchlistItem({ id: imdbId, status: 'want' }));
       showSuccess('Moved to watch next');
       refetch();
     } catch (err: any) {
@@ -108,11 +199,11 @@ export function WatchlistScreen() {
   };
 
   const handleRemove = async (item: IWatchlistItem) => {
-    const itemId = watchlistIds[String(item.providerMovieId)];
-    if (!itemId) return;
+    const imdbId = toImdbId(item.providerMovieId);
+    const itemId = watchlistIds[imdbId] ?? item._id;
     try {
       await removeFromWatchlist(itemId).unwrap();
-      dispatch(removeWatchlistItem(String(item.providerMovieId)));
+      dispatch(removeWatchlistItem(imdbId));
       showSuccess('Removed from watchlist');
       refetch();
     } catch (err: any) {
@@ -163,41 +254,15 @@ export function WatchlistScreen() {
     </View>
   );
 
-  const render_item: ListRenderItem<IWatchlistItem> = ({ item }) => {
-    const movie = getMovie(item);
-    if (!movie) return null;
-    return (
-      <View style={styles.movieItem}>
-        <MovieCard
-          movie={movie}
-          watchlistStatus={
-            item.status === 'WATCHED' ? 'watched' : 'want'
-          }
-        />
-        <View style={styles.movieActions}>
-          {tab === 'want' ? (
-            <TouchableOpacity
-              onPress={() => handleMarkWatched(item)}
-              style={styles.movieAction}>
-              <Text style={styles.movieActionText}>✓ Mark watched</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              onPress={() => handleMoveToWant(item)}
-              style={styles.movieAction}>
-              <Text style={styles.movieActionText}>+ Watch again</Text>
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            onPress={() => handleRemove(item)}
-            style={styles.removeButton}
-            hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
-            <Text style={styles.removeIcon}>✕</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  };
+  const render_item: ListRenderItem<IWatchlistItem> = ({ item }) => (
+    <WatchlistItemRow
+      item={item}
+      tab={tab}
+      onMarkWatched={handleMarkWatched}
+      onMoveToWant={handleMoveToWant}
+      onRemove={handleRemove}
+    />
+  );
 
   if (isLoading) {
     return (

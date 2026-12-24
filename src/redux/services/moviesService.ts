@@ -102,8 +102,8 @@ export const moviesService = apiClient.injectEndpoints({
       ],
     }),
 
-    // providerMovieId is the raw IMDb ID string ("tt0111161") — backend
-    // GET /reviews/movie/:providerMovieId accepts any string.
+    // providerMovieId is the raw IMDb ID string ("tt0111161").
+    // Backend: GET /reviews/movie/:providerMovieId — expects the numeric form (111161).
     getMovieReviews: builder.query<MovieReviewsResponse, string>({
       query: providerMovieId => `/reviews/movie/${providerMovieId}`,
       providesTags: (_result, _error, providerMovieId) => [
