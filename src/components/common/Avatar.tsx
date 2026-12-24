@@ -6,17 +6,17 @@
  *************************************************/
 
 import React from 'react';
-import {View, Text, StyleSheet, Image} from 'react-native';
-import {scale, moderateScale} from 'react-native-size-matters';
-import {COLOR, FONT_SIZE, FONT_WEIGHT} from '../../configs';
+import { View, Text, StyleSheet, Image } from 'react-native';
+import { scale, moderateScale } from 'react-native-size-matters';
+import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
 
 const hueColors = [
-  {bg: '#5986a6', text: '#f5f5f7'},
-  {bg: '#729576', text: '#f5f5f7'},
-  {bg: '#d4a25b', text: '#101014'},
-  {bg: '#a78bfa', text: '#101014'},
-  {bg: '#bd8f7a', text: '#101014'},
-  {bg: '#ce994e', text: '#101014'},
+  { bg: '#5986a6', text: '#f5f5f7' },
+  { bg: '#729576', text: '#f5f5f7' },
+  { bg: '#d4a25b', text: '#101014' },
+  { bg: '#00d950', text: '#0a1f10' },
+  { bg: '#bd8f7a', text: '#101014' },
+  { bg: '#ce994e', text: '#101014' },
 ];
 
 type AvatarProps = {
@@ -38,7 +38,7 @@ export function Avatar({
   if (imageUrl) {
     return (
       <Image
-        source={{uri: imageUrl}}
+        source={{ uri: imageUrl }}
         style={[
           styles.base,
           {
@@ -66,7 +66,7 @@ export function Avatar({
       <Text
         style={[
           styles.initials,
-          {fontSize: moderateScale(fontSize), color: colorSet.text},
+          { fontSize: moderateScale(fontSize), color: colorSet.text },
         ]}>
         {initials.slice(0, 2).toUpperCase()}
       </Text>

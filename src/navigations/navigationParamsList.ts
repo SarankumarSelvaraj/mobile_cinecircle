@@ -51,4 +51,13 @@ export type MainStackParamList = {
   EditProfile: undefined;
   Trending: undefined;
   Notifications: undefined;
+  AiChat: {
+    movieContext?: {
+      title: string;
+      year?: number;
+      genres: string[];
+      director?: string;
+      overview?: string;
+    };
+  };
 };
