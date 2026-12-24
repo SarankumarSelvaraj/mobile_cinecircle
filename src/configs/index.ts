@@ -18,4 +18,5 @@ export const ASYNC_STORAGE_KEYS = {
   posts: 'cinecircle:posts',
   following: 'cinecircle:following',
   profile: 'cinecircle:profile',
+  rememberedEmail: 'cinecircle:rememberedEmail',
 } as const;

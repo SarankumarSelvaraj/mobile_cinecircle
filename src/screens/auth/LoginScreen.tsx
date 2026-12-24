@@ -5,7 +5,7 @@
  * Copyright ©
  *************************************************/
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -15,13 +15,13 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
 } from 'react-native';
 import { scale, moderateScale } from 'react-native-size-matters';
 import Feather from 'react-native-vector-icons/Feather';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../navigations/navigationParamsList';
-import { COLOR, FONT_SIZE, FONT_WEIGHT } from '../../configs';
+import { COLOR, FONT_SIZE, FONT_WEIGHT, ASYNC_STORAGE_KEYS } from '../../configs';
 import { useAppDispatch, useToast } from '../../hooks';
 import { useLoginMutation } from '../../redux/services/authService';
 import { setCredentials } from '../../redux/slices/authSlice';
@@ -37,7 +37,20 @@ export function LoginScreen({ navigation }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+
+  const passwordRef = useRef<TextInput>(null);
+
+  // Restore remembered email on mount
+  useEffect(() => {
+    AsyncStorage.getItem(ASYNC_STORAGE_KEYS.rememberedEmail).then(saved => {
+      if (saved) {
+        setEmail(saved);
+        setRememberMe(true);
+      }
+    });
+  }, []);
 
   const validate = (): boolean => {
     const next: typeof errors = {};
@@ -53,6 +66,14 @@ export function LoginScreen({ navigation }: Props) {
     if (!validate()) return;
     try {
       const result = await login({ email: email.trim(), password }).unwrap();
+
+      // Persist or clear remembered email based on the toggle
+      if (rememberMe) {
+        await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.rememberedEmail, email.trim());
+      } else {
+        await AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.rememberedEmail);
+      }
+
       dispatch(
         setCredentials({
           user: result.data.user,
@@ -89,6 +110,7 @@ export function LoginScreen({ navigation }: Props) {
 
   const render_form = () => (
     <View style={styles.form}>
+      {/* Email field */}
       <View style={styles.field}>
         <Text style={styles.label}>EMAIL</Text>
         <TextInput
@@ -97,29 +119,32 @@ export function LoginScreen({ navigation }: Props) {
             setEmail(v);
             if (errors.email) setErrors(e => ({ ...e, email: undefined }));
           }}
-          style={[styles.input, errors.email && styles.inputError]}
+          style={[styles.input, errors.email ? styles.inputError : null]}
           placeholder="you@example.com"
           placeholderTextColor={COLOR.textMuted}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="next"
+          onSubmitEditing={() => passwordRef.current?.focus()}
         />
         {errors.email && (
           <Text style={styles.errorText}>{errors.email}</Text>
         )}
       </View>
 
+      {/* Password field */}
       <View style={styles.field}>
         <Text style={styles.label}>PASSWORD</Text>
         <View style={styles.passwordRow}>
           <TextInput
+            ref={passwordRef}
             value={password}
             onChangeText={v => {
               setPassword(v);
               if (errors.password) setErrors(e => ({ ...e, password: undefined }));
             }}
-            style={[styles.input, styles.passwordInput, errors.password && styles.inputError]}
+            style={[styles.input, styles.passwordInput, errors.password ? styles.inputError : null]}
             placeholder="Your password"
             placeholderTextColor={COLOR.textMuted}
             secureTextEntry={!showPassword}
@@ -142,6 +167,26 @@ export function LoginScreen({ navigation }: Props) {
         {errors.password && (
           <Text style={styles.errorText}>{errors.password}</Text>
         )}
+      </View>
+
+      {/* Remember Me + Forgot Password */}
+      <View style={styles.rememberRow}>
+        <TouchableOpacity
+          style={styles.rememberToggle}
+          onPress={() => setRememberMe(v => !v)}
+          activeOpacity={0.7}>
+          <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
+            {rememberMe && (
+              <Feather name="check" size={moderateScale(11)} color={COLOR.bg} />
+            )}
+          </View>
+          <Text style={styles.rememberText}>Remember me</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('ForgotPassword')}
+          hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+          <Text style={styles.forgotLink}>Forgot password?</Text>
+        </TouchableOpacity>
       </View>
 
       <Button
@@ -245,6 +290,11 @@ const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHT.semiBold,
     letterSpacing: 0.8,
   },
+  forgotLink: {
+    fontSize: FONT_SIZE.xs,
+    color: COLOR.primary1,
+    fontWeight: FONT_WEIGHT.semiBold,
+  },
   input: {
     backgroundColor: COLOR.surface,
     borderWidth: 1,
@@ -274,6 +324,35 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: FONT_SIZE.xs,
     color: COLOR.error100,
+  },
+  rememberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: scale(-4),
+  },
+  rememberToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: scale(10),
+  },
+  checkbox: {
+    width: scale(18),
+    height: scale(18),
+    borderRadius: scale(4),
+    borderWidth: 1.5,
+    borderColor: COLOR.border,
+    backgroundColor: COLOR.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxChecked: {
+    backgroundColor: COLOR.primary1,
+    borderColor: COLOR.primary1,
+  },
+  rememberText: {
+    fontSize: FONT_SIZE.sm,
+    color: COLOR.textMuted,
   },
   submitButton: {
     marginTop: scale(4),

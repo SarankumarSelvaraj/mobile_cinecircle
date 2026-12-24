@@ -5,8 +5,8 @@
  * Copyright ©
  *************************************************/
 
-import {apiClient} from './apiClient';
-import {IUser} from '../../entities';
+import { apiClient } from './apiClient';
+import { IUser } from '../../entities';
 
 export interface LoginRequest {
   email: string;
@@ -22,7 +22,7 @@ export interface RegisterRequest {
 
 export interface AuthResponse {
   success: boolean;
-  data: {user: IUser; accessToken: string};
+  data: { user: IUser; accessToken: string };
 }
 
 export interface MeResponse {
@@ -32,6 +32,15 @@ export interface MeResponse {
 
 export interface ChangePasswordRequest {
   currentPassword: string;
+  newPassword: string;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
   newPassword: string;
 }
 
@@ -56,7 +65,7 @@ export const authService = apiClient.injectEndpoints({
     }),
 
     logout: builder.mutation<void, void>({
-      query: () => ({url: '/auth/logout', method: 'POST'}),
+      query: () => ({ url: '/auth/logout', method: 'POST' }),
       invalidatesTags: ['User', 'Watchlist', 'Follow', 'Feed'],
     }),
 
@@ -66,13 +75,29 @@ export const authService = apiClient.injectEndpoints({
     }),
 
     refreshSession: builder.mutation<AuthResponse, void>({
-      query: () => ({url: '/auth/refresh', method: 'POST'}),
+      query: () => ({ url: '/auth/refresh', method: 'POST' }),
     }),
 
-    changePassword: builder.mutation<{success: boolean}, ChangePasswordRequest>({
+    changePassword: builder.mutation<{ success: boolean }, ChangePasswordRequest>({
       query: data => ({
         url: '/auth/password',
         method: 'PATCH',
+        body: data,
+      }),
+    }),
+
+    forgotPassword: builder.mutation<{ success: boolean; message: string }, ForgotPasswordRequest>({
+      query: data => ({
+        url: '/auth/forgot-password',
+        method: 'POST',
+        body: data,
+      }),
+    }),
+
+    resetPassword: builder.mutation<{ success: boolean }, ResetPasswordRequest>({
+      query: data => ({
+        url: '/auth/reset-password',
+        method: 'POST',
         body: data,
       }),
     }),
@@ -87,4 +112,6 @@ export const {
   useLazyGetMeQuery,
   useRefreshSessionMutation,
   useChangePasswordMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
 } = authService;
