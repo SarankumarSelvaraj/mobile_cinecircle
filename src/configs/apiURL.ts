@@ -12,7 +12,9 @@
 
 // export const API_BASE_URL = 'http://10.0.2.2:5000/api/v1';  // Android emulator
 // export const API_BASE_URL = 'http://localhost:5000/api/v1';   // iOS simulator
-export const API_BASE_URL = 'http://172.16.14.169:5000/api/v1'; // Physical device (Wi-Fi IP)
+// export const API_BASE_URL = 'http://172.16.14.169:5000/api/v1'; // Physical device (Wi-Fi IP)
+export const API_BASE_URL = 'https://cinecircle-backend-latest-1.onrender.com/api/v1'; // backend server
+
 
 
 export const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p';
